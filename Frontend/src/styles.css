@@ -1,0 +1,178 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Roboto', sans-serif;
+  background: #f0f2f5;
+  color: #333;
+}
+
+/* ── Scrollbar ────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #f1f1f1; }
+::-webkit-scrollbar-thumb { background: #bbb; border-radius: 3px; }
+
+/* ── Page Layout ─────────────────── */
+.page-wrapper { padding: 20px; }
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1a237e;
+}
+
+/* ── Card ────────────────────────── */
+.card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+  margin-bottom: 16px;
+}
+
+/* ── Stat Cards (Dashboard) ───────── */
+.stat-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stat-icon {
+  width: 52px; height: 52px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px;
+}
+
+.stat-info .label { font-size: 13px; color: #888; }
+.stat-info .value { font-size: 22px; font-weight: 700; color: #1a237e; }
+
+/* ── Badges ──────────────────────── */
+.badge {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.badge-success { background: #e8f5e9; color: #2e7d32; }
+.badge-warning { background: #fff3e0; color: #e65100; }
+.badge-danger  { background: #ffebee; color: #c62828; }
+.badge-info    { background: #e3f2fd; color: #1565c0; }
+
+/* ── Table ───────────────────────── */
+table { width: 100%; }
+.mat-mdc-row:hover { background: #f5f5f5; }
+
+/* ── Form ────────────────────────── */
+.full-width { width: 100%; }
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+/* ── Toast ───────────────────────── */
+.toast-success .mdc-snackbar__surface { background: #2e7d32 !important; }
+.toast-error   .mdc-snackbar__surface { background: #c62828 !important; }
+.toast-info    .mdc-snackbar__surface { background: #1565c0 !important; }
+
+/* ── POS Screen ──────────────────── */
+.pos-price { font-size: 20px; font-weight: 700; color: #1976d2; }
+.pos-total { font-size: 32px; font-weight: 700; color: #2e7d32; }
+
+/* ── Low Stock ───────────────────── */
+.low-stock-row  td { background: #fff8e1 !important; }
+.zero-stock-row td { background: #ffebee !important; }
+
+/* ── Profit/Loss Colors ──────────── */
+.text-profit { color: #2e7d32; font-weight: 600; }
+.text-loss   { color: #c62828; font-weight: 600; }
+.text-muted  { color: #888; }
+/* ═══════════════════════════════════════════════
+   PRODUCT FORM DIALOG — প্রফেশনাল লুক
+   ═══════════════════════════════════════════════ */
+
+/* ─── ডায়ালগ কন্টেইনার ─── */
+.product-form-dialog .mat-mdc-dialog-container {
+  padding: 0 !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* ─── ডায়ালগের ভেতরের পৃষ্ঠ ─── */
+.product-form-dialog .mat-mdc-dialog-surface {
+  border-radius: 24px !important;
+  padding: 28px 32px 20px 32px !important;
+  max-height: 92vh !important;
+  overflow-y: auto !important;
+  background: #ffffff !important;
+}
+
+/* ─── মোবাইলের জন্য স্পেশাল ─── */
+@media (max-width: 600px) {
+  .product-form-dialog .mat-mdc-dialog-surface {
+    padding: 16px 16px 12px 16px !important;
+    border-radius: 16px !important;
+  }
+  
+  .product-form-dialog {
+    max-width: 100vw !important;
+  }
+}
+
+/* ─── সুন্দর স্ক্রলবার ─── */
+.product-form-dialog .mat-mdc-dialog-surface::-webkit-scrollbar {
+  width: 6px;
+}
+.product-form-dialog .mat-mdc-dialog-surface::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+.product-form-dialog .mat-mdc-dialog-surface::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+/* ─── টাইটেল ও ফর্মের মধ্যে গ্যাপ ─── */
+.product-form-dialog .mat-mdc-dialog-title {
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  padding-bottom: 8px !important;
+  border-bottom: 2px solid #eef2f6 !important;
+  margin-bottom: 16px !important;
+}
+
+.product-form-dialog .mat-mdc-dialog-actions {
+  padding-top: 16px !important;
+  border-top: 1px solid #eef2f6 !important;
+  margin-top: 8px !important;
+}
+
+/* ─── মোবাইলে বাটন স্ট্যাক ─── */
+@media (max-width: 480px) {
+  .product-form-dialog .mat-mdc-dialog-actions {
+    flex-direction: column-reverse !important;
+    gap: 8px !important;
+  }
+  .product-form-dialog .mat-mdc-dialog-actions button {
+    width: 100% !important;
+  }
+}

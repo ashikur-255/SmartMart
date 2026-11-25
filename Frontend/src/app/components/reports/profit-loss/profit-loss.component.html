@@ -1,0 +1,244 @@
+<!-- src/app/components/reports/profit-loss/profit-loss.component.html -->
+
+<div class="profit-loss-container">
+
+  <!-- ─── Header ──────────────────────────────────────────── -->
+  <div class="report-header">
+    <div class="header-left">
+      <div class="header-icon-wrapper">
+        <mat-icon>account_balance</mat-icon>
+      </div>
+      <div>
+        <h1>📊 Profit & Loss Report</h1>
+        <p class="subtitle">Complete financial performance analysis</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button mat-raised-button class="btn-pdf" (click)="exportPDF()" [disabled]="loading || !data">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-raised-button class="btn-excel" (click)="exportExcel()" [disabled]="loading || !data">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-csv" (click)="exportCSV()" [disabled]="loading || !data">
+        <mat-icon>text_snippet</mat-icon> CSV
+      </button>
+      <button mat-raised-button class="btn-refresh" (click)="loadReport()" [disabled]="loading">
+        <mat-icon [class.spinning]="loading">refresh</mat-icon>
+        {{ loading ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Summary Cards ────────────────────────────────────── -->
+  <div *ngIf="data && !loading" class="summary-cards">
+    <div class="summary-card income">
+      <div class="card-icon"><mat-icon>arrow_upward</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ data.netSales | number:'1.0-0' }}</span>
+        <span class="card-label">Net Sales</span>
+      </div>
+    </div>
+    <div class="summary-card expense">
+      <div class="card-icon"><mat-icon>arrow_downward</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ data.totalExpenses | number:'1.0-0' }}</span>
+        <span class="card-label">Total Expenses</span>
+      </div>
+    </div>
+    <div class="summary-card profit" [class.loss]="data.netProfit < 0">
+      <div class="card-icon">
+        <mat-icon>{{ data.netProfit >= 0 ? 'trending_up' : 'trending_down' }}</mat-icon>
+      </div>
+      <div class="card-content">
+        <span class="card-value" [style.color]="data.netProfit >= 0 ? '#22c55e' : '#ef4444'">
+          ৳{{ data.netProfit | number:'1.0-0' }}
+        </span>
+        <span class="card-label">{{ data.netProfit >= 0 ? 'Net Profit' : 'Net Loss' }}</span>
+      </div>
+    </div>
+    <div class="summary-card margin">
+      <div class="card-icon"><mat-icon>percent</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">{{ data.profitMargin | number:'1.0-1' }}%</span>
+        <span class="card-label">Profit Margin</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Filter Section ────────────────────────────────────── -->
+  <mat-card class="filter-card">
+    <mat-card-content>
+      <div class="filter-section">
+        <mat-form-field appearance="outline" class="date-field">
+          <mat-label>From Date</mat-label>
+          <input matInput type="date" [(ngModel)]="fromDate">
+          <mat-icon matSuffix>calendar_today</mat-icon>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="date-field">
+          <mat-label>To Date</mat-label>
+          <input matInput type="date" [(ngModel)]="toDate">
+          <mat-icon matSuffix>calendar_today</mat-icon>
+        </mat-form-field>
+        <button mat-raised-button class="btn-load" (click)="loadReport()" [disabled]="loading">
+          <mat-icon>search</mat-icon> Load Report
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- ─── Loading State ────────────────────────────────────── -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="48"></mat-spinner>
+    <p>Loading Profit & Loss report...</p>
+  </div>
+
+  <!-- ─── Report Content ───────────────────────────────────── -->
+  <div *ngIf="data && !loading" class="report-content">
+
+    <!-- ═══ Income Section ═══ -->
+    <mat-card class="section-card income-section">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>arrow_upward</mat-icon>
+          Income
+        </mat-card-title>
+        <mat-card-subtitle>Revenue generated from sales</mat-card-subtitle>
+      </mat-card-header>
+      <mat-divider></mat-divider>
+      <mat-card-content>
+        <div class="pl-row">
+          <span class="pl-label">Gross Sales</span>
+          <span class="pl-value">৳{{ data.grossSales | number:'1.2-2' }}</span>
+        </div>
+        <div class="pl-row deduction">
+          <span class="pl-label">Less: Sales Discount</span>
+          <span class="pl-value negative">(৳{{ data.salesDiscount | number:'1.2-2' }})</span>
+        </div>
+        <div class="pl-row deduction">
+          <span class="pl-label">Less: Sales Return</span>
+          <span class="pl-value negative">(৳{{ data.salesReturn | number:'1.2-2' }})</span>
+        </div>
+        <div class="pl-divider"></div>
+        <div class="pl-row total-row">
+          <span class="pl-label">═ NET SALES ═</span>
+          <span class="pl-value total">৳{{ data.netSales | number:'1.2-2' }}</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- ═══ COGS Section ═══ -->
+    <mat-card class="section-card cogs-section">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>inventory</mat-icon>
+          Cost of Goods Sold
+        </mat-card-title>
+        <mat-card-subtitle>Direct cost of products sold</mat-card-subtitle>
+      </mat-card-header>
+      <mat-divider></mat-divider>
+      <mat-card-content>
+        <div class="pl-row">
+          <span class="pl-label">COGS</span>
+          <span class="pl-value negative">(৳{{ data.costOfGoodsSold | number:'1.2-2' }})</span>
+        </div>
+        <div class="pl-divider"></div>
+        <div class="pl-row total-row profit-row">
+          <span class="pl-label">═ GROSS PROFIT ═</span>
+          <span class="pl-value profit">৳{{ data.grossProfit | number:'1.2-2' }}</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- ═══ Expenses Section ═══ -->
+    <mat-card class="section-card expense-section">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>arrow_downward</mat-icon>
+          Expenses
+        </mat-card-title>
+        <mat-card-subtitle>Operating expenses breakdown</mat-card-subtitle>
+      </mat-card-header>
+      <mat-divider></mat-divider>
+      <mat-card-content>
+        <div *ngFor="let exp of data.expenseBreakdown" class="pl-row expense-row">
+          <span class="pl-label">{{ exp.categoryName }}</span>
+          <span class="pl-value negative">(৳{{ exp.amount | number:'1.2-2' }})</span>
+          <span class="pl-percentage">{{ exp.percentage }}%</span>
+        </div>
+        <div class="pl-divider"></div>
+        <div class="pl-row total-row">
+          <span class="pl-label">═ TOTAL EXPENSES ═</span>
+          <span class="pl-value total">(৳{{ data.totalExpenses | number:'1.2-2' }})</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- ═══ Net Profit ═══ -->
+    <mat-card class="section-card net-profit" [class.loss]="data.netProfit < 0">
+      <mat-card-content>
+        <div class="pl-row grand-total">
+          <span class="pl-label grand-label">
+            <mat-icon>{{ data.netProfit >= 0 ? 'trending_up' : 'trending_down' }}</mat-icon>
+            {{ data.netProfit >= 0 ? 'NET PROFIT' : 'NET LOSS' }}
+          </span>
+          <span class="pl-value grand-value" [style.color]="data.netProfit >= 0 ? '#22c55e' : '#ef4444'">
+            ৳{{ data.netProfit | number:'1.2-2' }}
+          </span>
+        </div>
+        <div class="pl-row margin-row">
+          <span class="pl-label">Profit Margin</span>
+          <span class="pl-value margin-value" [style.color]="data.profitMargin >= 0 ? '#22c55e' : '#ef4444'">
+            {{ data.profitMargin | number:'1.2-2' }}%
+          </span>
+        </div>
+        <div class="profit-status" [class]="getProfitStatus()">
+          <span class="status-icon">
+            <mat-icon>{{ getProfitIcon() }}</mat-icon>
+          </span>
+          <span class="status-text">
+            {{ data.netProfit > 0 ? '✅ Profitable' : data.netProfit < 0 ? '❌ Loss' : '⚖️ Break Even' }}
+          </span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- ═══ Expense Breakdown Chart ═══ -->
+    <mat-card class="section-card chart-card" *ngIf="data.expenseBreakdown && data.expenseBreakdown.length > 0">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>pie_chart</mat-icon>
+          Expense Distribution
+        </mat-card-title>
+      </mat-card-header>
+      <mat-divider></mat-divider>
+      <mat-card-content>
+        <div class="expense-chart">
+          <div class="chart-bar" *ngFor="let exp of data.expenseBreakdown">
+            <span class="chart-label">{{ exp.categoryName }}</span>
+            <div class="chart-track">
+              <div class="chart-fill" 
+                   [style.width]="exp.percentage + '%'"
+                   [style.background]="getBarColor(exp.percentage)"></div>
+            </div>
+            <span class="chart-value">৳{{ exp.amount | number:'1.0-0' }}</span>
+            <span class="chart-percent">{{ exp.percentage }}%</span>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- ─── Empty State ──────────────────────────────────────── -->
+  <div *ngIf="!data && !loading" class="empty-state">
+    <div class="empty-icon">
+      <mat-icon>account_balance</mat-icon>
+    </div>
+    <h3>No Financial Data</h3>
+    <p>Select a date range and click "Load Report" to view Profit & Loss</p>
+    <button mat-raised-button color="primary" (click)="loadReport()">
+      <mat-icon>search</mat-icon> Load Report
+    </button>
+  </div>
+
+</div>

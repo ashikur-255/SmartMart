@@ -1,0 +1,501 @@
+/* ─── Container ──────────────────────────────────────────── */
+.page-wrapper {
+  padding: 24px;
+  background: #f0f4f8;
+  min-height: 100vh;
+}
+
+/* ─── Header ─────────────────────────────────────────────── */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  padding: 20px 24px;
+  border-radius: 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-icon {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-icon mat-icon {
+  color: white;
+  font-size: 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.header-left h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.header-subtitle {
+  margin: 2px 0 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.count-badge {
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.btn-pdf {
+  border-color: #e2e8f0 !important;
+  color: #64748b !important;
+}
+
+.btn-pdf:hover {
+  background: #f1f5f9 !important;
+}
+
+.btn-excel {
+  border-color: #2e7d32 !important;
+  color: #2e7d32 !important;
+}
+
+.btn-excel:hover {
+  background: #ecfdf5 !important;
+}
+
+.btn-primary {
+  background: #d97706 !important;
+  color: white !important;
+  border-radius: 10px;
+  padding: 0 20px;
+  height: 44px;
+  font-weight: 500;
+}
+
+.btn-primary:hover {
+  background: #b45309 !important;
+}
+
+.btn-primary mat-icon {
+  margin-right: 6px;
+}
+
+/* ─── Stats Grid ──────────────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: white;
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border: 1px solid #e2e8f0;
+  transition: all 0.3s;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+}
+
+.stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stat-icon mat-icon {
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+  color: white;
+}
+
+.stat-icon.total { background: #d97706; }
+.stat-icon.month { background: #0d47a1; }
+.stat-icon.today { background: #2e7d32; }
+.stat-icon.count { background: #7c3aed; }
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* ─── Table ────────────────────────────────────────────────── */
+.table-wrap {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border: 1px solid #e2e8f0;
+}
+
+.modern-table {
+  width: 100%;
+}
+
+::ng-deep .modern-table th.mat-header-cell {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  padding: 14px 16px !important;
+  border-bottom: 2px solid #e2e8f0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+::ng-deep .modern-table td.mat-cell {
+  padding: 10px 16px !important;
+  font-size: 13px;
+  color: #1a2332;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+::ng-deep .table-row:hover td {
+  background: #f8fafc;
+}
+
+.expense-id {
+  font-weight: 600;
+  color: #d97706;
+}
+
+.category-chip {
+  background: #fef3c7;
+  color: #d97706;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.amount {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.date-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.date-cell mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: #94a3b8;
+}
+
+.payment-badge {
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.btn-edit {
+  color: #94a3b8;
+}
+
+.btn-edit:hover {
+  color: #d97706;
+}
+
+.btn-delete {
+  color: #94a3b8;
+}
+
+.btn-delete:hover {
+  color: #e53935;
+}
+
+/* ─── States ───────────────────────────────────────────────── */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  background: white;
+  border-radius: 12px;
+  color: #94a3b8;
+}
+
+.loading-state p {
+  margin-top: 16px;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  background: white;
+  border-radius: 12px;
+  color: #94a3b8;
+}
+
+.empty-icon mat-icon {
+  font-size: 48px;
+  width: 48px;
+  height: 48px;
+  color: #cbd5e1;
+}
+
+.empty-state p {
+  font-size: 16px;
+  color: #64748b;
+  margin: 12px 0 4px 0;
+}
+
+.empty-state span {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.empty-state .btn-primary {
+  margin-top: 16px;
+}
+
+/* ─── Form Overlay ─────────────────────────────────────────── */
+.form-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.form-card {
+  background: white;
+  border-radius: 16px;
+  padding: 24px;
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+.form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.form-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.btn-close-form {
+  color: #94a3b8;
+}
+
+.btn-close-form:hover {
+  color: #e53935;
+  background: #fef2f2;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.form-grid mat-form-field {
+  width: 100%;
+}
+
+.form-grid mat-form-field:nth-child(1),
+.form-grid mat-form-field:nth-child(2) {
+  grid-column: span 2;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.btn-save {
+  background: #d97706 !important;
+  color: white !important;
+  border-radius: 8px;
+  padding: 0 24px;
+  height: 42px;
+  font-weight: 500;
+  min-width: 100px;
+}
+
+.btn-save:hover {
+  background: #b45309 !important;
+}
+
+.btn-save mat-icon {
+  margin-right: 6px;
+}
+
+.btn-save:disabled {
+  opacity: 0.6;
+}
+
+.btn-spinner {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+/* ─── Responsive ──────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .page-wrapper {
+    padding: 16px;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .header-left {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .header-right {
+    justify-content: stretch;
+  }
+
+  .header-right button,
+  .header-right .count-badge {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .stat-card {
+    padding: 14px 16px;
+  }
+
+  .stat-value {
+    font-size: 17px;
+  }
+
+  ::ng-deep .modern-table {
+    min-width: 600px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid mat-form-field:nth-child(1),
+  .form-grid mat-form-field:nth-child(2) {
+    grid-column: span 1;
+  }
+
+  .form-card {
+    padding: 16px;
+    margin: 10px;
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .form-actions button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-right button {
+    font-size: 12px;
+    padding: 0 12px;
+  }
+
+  .header-right .btn-pdf,
+  .header-right .btn-excel {
+    flex: 1;
+  }
+}

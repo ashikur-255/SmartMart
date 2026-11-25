@@ -1,0 +1,6 @@
+@SmartMart.API_HostAddress = http://localhost:5188
+
+GET {{SmartMart.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

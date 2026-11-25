@@ -1,0 +1,252 @@
+<!-- src/app/components/profile/my-profile.component.html -->
+
+<div class="profile-container">
+  <!-- Page Header -->
+  <div class="page-header">
+    <h1>
+      <mat-icon>account_circle</mat-icon>
+      My Profile
+    </h1>
+    <div class="header-actions">
+      <!-- Add Profile Button (Admin Only) -->
+      <button 
+        *ngIf="isAdmin"
+        mat-raised-button 
+        color="accent"
+        (click)="openAddUser()"
+        class="add-profile-btn">
+        <mat-icon>person_add</mat-icon>
+        Add User
+      </button>
+      
+      <button 
+        mat-stroked-button 
+        (click)="refreshUserData()"
+        [disabled]="isLoading">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Profile Grid -->
+  <div class="profile-grid">
+    
+    <!-- Info Card -->
+    <div class="info-card">
+      <div class="avatar-circle">
+        {{ getUserInitials() }}
+      </div>
+      
+      <div class="user-info-text">
+        <h2>{{ user?.fullName || 'User' }}</h2>
+        <div class="username">&#64;{{ user?.userName }}</div>
+        
+        <div class="role-chips">
+          <span *ngFor="let role of user?.roles" 
+                class="role-chip" 
+                [class.admin]="role === 'Admin'"
+                [class.manager]="role === 'Manager'"
+                [class.cashier]="role === 'Cashier'">
+            {{ role }}
+          </span>
+        </div>
+      </div>
+
+      <!-- User Stats -->
+      <div class="user-stats">
+        <div class="stat-item">
+          <span class="stat-value">{{ user?.createdAt | date:'yyyy' }}</span>
+          <span class="stat-label">Member Since</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value">{{ user?.roles?.length || 0 }}</span>
+          <span class="stat-label">Roles</span>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="quick-actions">
+        <button mat-raised-button color="primary" (click)="toggleEdit()">
+          <mat-icon>edit</mat-icon>
+          Edit Profile
+        </button>
+      </div>
+    </div>
+
+    <!-- Password Card -->
+    <div class="password-card">
+      <h3>
+        <mat-icon>lock</mat-icon>
+        Change Password
+      </h3>
+
+      <div class="password-form">
+        <!-- Old Password -->
+        <div class="form-field">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Current Password</mat-label>
+            <input 
+              matInput 
+              [type]="showOldPassword ? 'text' : 'password'"
+              [(ngModel)]="oldPassword"
+              placeholder="Enter current password">
+            <button 
+              mat-icon-button 
+              matSuffix 
+              type="button"
+              (click)="showOldPassword = !showOldPassword">
+              <mat-icon>{{ showOldPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </mat-form-field>
+        </div>
+
+        <!-- New Password -->
+        <div class="form-field">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>New Password</mat-label>
+            <input 
+              matInput 
+              [type]="showNewPassword ? 'text' : 'password'"
+              [(ngModel)]="newPassword"
+              (input)="onPasswordChange()"
+              placeholder="Enter new password (min 6 characters)">
+            <button 
+              mat-icon-button 
+              matSuffix 
+              type="button"
+              (click)="showNewPassword = !showNewPassword">
+              <mat-icon>{{ showNewPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </mat-form-field>
+
+          <!-- Password Strength -->
+          <div class="password-strength" *ngIf="newPassword">
+            <div class="strength-bar">
+              <div 
+                class="strength-fill"
+                [style.width.%]="(passwordStrength / 5) * 100"
+                [style.background]="passwordStrengthColor">
+              </div>
+            </div>
+            <div class="strength-text" [style.color]="passwordStrengthColor">
+              <span>{{ passwordStrengthText }}</span>
+              <span>{{ passwordStrength }}/5</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confirm Password -->
+        <div class="form-field">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Confirm New Password</mat-label>
+            <input 
+              matInput 
+              [type]="showConfirmPassword ? 'text' : 'password'"
+              [(ngModel)]="confirmPassword"
+              placeholder="Confirm new password">
+            <button 
+              mat-icon-button 
+              matSuffix 
+              type="button"
+              (click)="showConfirmPassword = !showConfirmPassword">
+              <mat-icon>{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </mat-form-field>
+          
+          <!-- Password Match -->
+          <div class="password-match" *ngIf="confirmPassword">
+            <mat-icon [color]="newPassword === confirmPassword ? 'primary' : 'warn'">
+              {{ newPassword === confirmPassword ? 'check_circle' : 'error' }}
+            </mat-icon>
+            <span [class.match]="newPassword === confirmPassword" 
+                  [class.mismatch]="newPassword !== confirmPassword">
+              {{ newPassword === confirmPassword ? 'Passwords match' : 'Passwords do not match' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <div class="form-actions">
+          <button 
+            mat-raised-button 
+            color="primary"
+            (click)="changePassword()"
+            [disabled]="!canSubmitPassword() || isChangingPassword">
+            <mat-spinner *ngIf="isChangingPassword" diameter="20"></mat-spinner>
+            <mat-icon *ngIf="!isChangingPassword">lock_reset</mat-icon>
+            {{ isChangingPassword ? 'Changing...' : 'Change Password' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Profile Section (Full Width) -->
+    <div class="edit-profile-section" *ngIf="isEditing">
+      <div class="section-header">
+        <h3>
+          <mat-icon>edit</mat-icon>
+          Edit Profile
+        </h3>
+        <button mat-button color="warn" (click)="toggleEdit()">
+          <mat-icon>close</mat-icon>
+          Cancel
+        </button>
+      </div>
+
+      <div class="edit-profile-grid">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Full Name</mat-label>
+          <input 
+            matInput 
+            [(ngModel)]="editProfileData.fullName" 
+            placeholder="Enter your full name"
+            required>
+          <mat-icon matSuffix>person</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Email</mat-label>
+          <input 
+            matInput 
+            [(ngModel)]="editProfileData.email" 
+            placeholder="Enter your email"
+            type="email"
+            required>
+          <mat-icon matSuffix>email</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Phone</mat-label>
+          <input 
+            matInput 
+            [(ngModel)]="editProfileData.phone" 
+            placeholder="Enter your phone number">
+          <mat-icon matSuffix>phone</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Address</mat-label>
+          <textarea 
+            matInput 
+            [(ngModel)]="editProfileData.address" 
+            placeholder="Enter your address"
+            rows="2"></textarea>
+          <mat-icon matSuffix>home</mat-icon>
+        </mat-form-field>
+      </div>
+
+      <div class="form-actions">
+        <button 
+          mat-raised-button 
+          color="primary"
+          (click)="saveProfile()"
+          [disabled]="!canSaveProfile() || isLoading">
+          <mat-spinner *ngIf="isLoading" diameter="20"></mat-spinner>
+          <mat-icon *ngIf="!isLoading">save</mat-icon>
+          {{ isLoading ? 'Saving...' : 'Save Changes' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

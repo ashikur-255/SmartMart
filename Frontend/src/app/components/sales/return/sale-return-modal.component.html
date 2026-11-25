@@ -1,0 +1,132 @@
+<!-- src/app/components/sales/return/sale-return-modal.component.html -->
+
+<div class="return-modal">
+
+  <!-- Header -->
+  <div class="modal-header">
+    <div>
+      <h2 mat-dialog-title>
+        <mat-icon>assignment_return</mat-icon>
+        Return Items
+      </h2>
+      <div class="sub">Invoice: {{ invoiceNo }}</div>
+    </div>
+    <button mat-icon-button (click)="close()" [disabled]="saving">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <mat-dialog-content>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="center-box">
+      <mat-spinner diameter="36"></mat-spinner>
+      <p>Loading items...</p>
+    </div>
+
+    <!-- Content -->
+    <ng-container *ngIf="!loading">
+
+      <!-- No Items -->
+      <div *ngIf="lines.length === 0" class="empty-box">
+        <mat-icon>inventory_2</mat-icon>
+        <p>কোনো item পাওয়া যায়নি।</p>
+      </div>
+
+      <!-- Return Lines -->
+      <div class="return-line" *ngFor="let line of lines">
+        <mat-checkbox [(ngModel)]="line.selected" [disabled]="saving"></mat-checkbox>
+
+        <div class="line-info">
+          <div class="line-name">{{ line.productName }}</div>
+          <div class="line-sub">
+            Sold: {{ line.soldQty }} × ৳{{ line.unitPrice | number:'1.0-2' }}
+          </div>
+        </div>
+
+        <mat-form-field appearance="outline" class="qty-field">
+          <mat-label>Return Qty</mat-label>
+          <input matInput type="number" [(ngModel)]="line.returnQty"
+                 [max]="line.soldQty" min="0" step="1"
+                 [disabled]="!line.selected || saving"
+                 (change)="clampQty(line)">
+        </mat-form-field>
+      </div>
+
+      <!-- ✅ Updated: Return Reason Dropdown -->
+      <div class="form-row">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Return Reason</mat-label>
+          <mat-select [(ngModel)]="reasonType" [disabled]="saving">
+            <mat-option *ngFor="let option of reasonOptions" [value]="option.value">
+              {{ option.label }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <!-- ✅ Updated: Reason Note -->
+      <div class="form-row">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Additional Note (optional)</mat-label>
+          <textarea matInput rows="2" [(ngModel)]="reasonNote" 
+                    placeholder="যেমন: নষ্ট পণ্য, ভুল আইটেম ইত্যাদি"
+                    [disabled]="saving"></textarea>
+        </mat-form-field>
+      </div>
+
+      <!-- ✅ Updated: Refund Method -->
+      <div class="form-row">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Refund Method</mat-label>
+          <mat-select [(ngModel)]="refundMethod" [disabled]="saving">
+            <mat-option [value]="RefundMethod.Cash">Cash Refund</mat-option>
+            <mat-option [value]="RefundMethod.Bkash">bKash</mat-option>
+            <mat-option [value]="RefundMethod.Nagad">Nagad</mat-option>
+            <mat-option [value]="RefundMethod.Rocket">Rocket</mat-option>
+            <mat-option [value]="RefundMethod.BankTransfer">Bank Transfer</mat-option>
+            <mat-option [value]="RefundMethod.StoreCredit">Store Credit</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <!-- Preview -->
+      <div class="preview-box" *ngIf="selectedLines.length > 0">
+        <div class="preview-row">
+          <span>Refund Amount</span>
+          <span class="amount">৳{{ totalRefund | number:'1.0-2' }}</span>
+        </div>
+        <div class="preview-row">
+          <span>New Grand Total</span>
+          <span>৳{{ newGrandTotal | number:'1.0-2' }}</span>
+        </div>
+        <div class="preview-row">
+          <span>New Due</span>
+          <span>৳{{ newDueAmount | number:'1.0-2' }}</span>
+        </div>
+        <div class="preview-row cash-refund" *ngIf="cashToRefund > 0">
+          <mat-icon>payments</mat-icon>
+          <span>গ্রাহককে ক্যাশ ফেরত দিতে হবে</span>
+          <span class="amount">৳{{ cashToRefund | number:'1.0-2' }}</span>
+        </div>
+      </div>
+
+    </ng-container>
+
+  </mat-dialog-content>
+
+  <!-- Actions -->
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button (click)="close()" [disabled]="saving">
+      Cancel
+    </button>
+    <button mat-raised-button color="warn" 
+            (click)="submit()" 
+            [disabled]="saving || selectedLines.length === 0">
+      <mat-spinner *ngIf="saving" diameter="20"></mat-spinner>
+      <mat-icon *ngIf="!saving">assignment_return</mat-icon>
+      {{ saving ? 'Processing...' : 'Confirm Return' }}
+    </button>
+  </mat-dialog-actions>
+
+</div>

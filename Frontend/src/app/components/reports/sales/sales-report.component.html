@@ -1,0 +1,508 @@
+<!-- src/app/components/reports/sales/sales-report.component.html -->
+
+<div class="sales-report-container">
+  
+  <!-- ─── Header ──────────────────────────────────────────── -->
+  <div class="report-header">
+    <div class="header-left">
+      <div class="header-icon-wrapper">
+        <mat-icon class="header-icon">analytics</mat-icon>
+      </div>
+      <div>
+        <h1>Sales Report</h1>
+        <p class="subtitle">Track and analyze your sales performance</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button mat-raised-button class="btn-pdf" (click)="exportPDF()" [disabled]="loading || isExporting">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-raised-button class="btn-excel" (click)="exportExcel()" [disabled]="loading || isExporting">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-csv" (click)="exportCSV()" [disabled]="loading || isExporting">
+        <mat-icon>text_snippet</mat-icon> CSV
+      </button>
+      <button mat-raised-button class="btn-refresh" (click)="loadData()" [disabled]="loading">
+        <mat-icon [class.spinning]="loading">refresh</mat-icon>
+        {{ loading ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Tabs ─────────────────────────────────────────────── -->
+  <mat-tab-group class="report-tabs" (selectedIndexChange)="onTabChange($event)">
+    
+    <!-- ═══ DAILY TAB ═══ -->
+    <mat-tab label="Daily">
+      <ng-template mat-tab-label>
+        <mat-icon>today</mat-icon> Daily
+      </ng-template>
+      
+      <div class="tab-content">
+        <div class="filter-section">
+          <div class="filter-row">
+            <mat-form-field appearance="outline" class="date-field">
+              <mat-label>Select Date</mat-label>
+              <input matInput type="date" [(ngModel)]="dailyDate" (change)="loadDaily()">
+              <mat-icon matSuffix>calendar_today</mat-icon>
+            </mat-form-field>
+            <button mat-raised-button class="btn-load" (click)="loadDaily()" [disabled]="dailyLoading">
+              <mat-icon>search</mat-icon> Load Report
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="dailyLoading" class="loading-state">
+          <mat-spinner diameter="40"></mat-spinner>
+          <p>Loading daily report...</p>
+        </div>
+
+        <div *ngIf="dailyData && !dailyLoading" class="report-content">
+          
+          <!-- Summary Cards -->
+          <div class="summary-cards">
+            <div class="summary-card">
+              <div class="card-icon invoices">
+                <mat-icon>receipt_long</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Invoices</span>
+                <span class="card-value">{{ dailyData.totalInvoices }}</span>
+              </div>
+            </div>
+            <div class="summary-card">
+              <div class="card-icon revenue">
+                <mat-icon>attach_money</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Net Sales</span>
+                <span class="card-value">৳{{ dailyData.netSales | number:'1.2-2' }}</span>
+              </div>
+            </div>
+            <div class="summary-card profit">
+              <div class="card-icon">
+                <mat-icon>trending_up</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Gross Profit</span>
+                <span class="card-value">৳{{ dailyData.grossProfit | number:'1.2-2' }}</span>
+              </div>
+            </div>
+            <div class="summary-card due">
+              <div class="card-icon">
+                <mat-icon>warning</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Due</span>
+                <span class="card-value">৳{{ dailyData.totalDue | number:'1.2-2' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hourly Sales -->
+          <div class="hourly-sales-section">
+            <div class="section-header">
+              <div class="header-left-part">
+                <mat-icon>schedule</mat-icon>
+                <h3>Hourly Sales Performance</h3>
+              </div>
+              <div class="header-right-part">
+                <span class="peak-hour" *ngIf="getPeakHour()">
+                  🔥 Peak Hour: {{ getPeakHour() }}
+                </span>
+                <span class="section-badge">Today</span>
+              </div>
+            </div>
+            
+            <div class="hourly-grid">
+              <div 
+                class="hour-item" 
+                *ngFor="let item of dailyData.hourlySales"
+                [class.active]="item.invoices > 0"
+              >
+                <div class="hour-label">{{ item.hourLabel }}</div>
+                <div class="hour-bar-wrapper">
+                  <div 
+                    class="hour-bar" 
+                    [style.height.%]="getBarHeight(item.amount)"
+                    [style.background]="getBarColor(item.amount)"
+                  >
+                    <span class="bar-value" *ngIf="item.amount > 0">৳{{ item.amount | number:'1.0-0' }}</span>
+                  </div>
+                </div>
+                <div class="hour-invoices">
+                  <span class="invoice-count">{{ item.invoices }}</span>
+                  <span class="invoice-label">inv</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="hourly-stats" *ngIf="dailyData.hourlySales.length > 0">
+              <div class="stat-item">
+                <span class="stat-label">Peak Hour</span>
+                <span class="stat-value">{{ getPeakHour() || '-' }}</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Avg Sales/Hour</span>
+                <span class="stat-value">৳{{ getAvgHourlySales() | number:'1.2-2' }}</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Active Hours</span>
+                <span class="stat-value">{{ getActiveHours() }}</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Total Hours</span>
+                <span class="stat-value">{{ dailyData.hourlySales.length }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Products -->
+          <div class="table-section">
+            <div class="section-header">
+              <h3><mat-icon>stars</mat-icon> Top Products</h3>
+              <span class="section-badge">Best Sellers</span>
+            </div>
+            <div class="table-wrapper">
+              <table mat-table [dataSource]="dailyData.topProducts" class="modern-table">
+                <ng-container matColumnDef="productName">
+                  <th mat-header-cell *matHeaderCellDef> Product </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.productName }} </td>
+                </ng-container>
+                <ng-container matColumnDef="qty">
+                  <th mat-header-cell *matHeaderCellDef> Qty </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.qty }} </td>
+                </ng-container>
+                <ng-container matColumnDef="amount">
+                  <th mat-header-cell *matHeaderCellDef> Amount </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.amount | number:'1.2-2' }} </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="dailyProductColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: dailyProductColumns;"></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="!dailyData && !dailyLoading" class="empty-state">
+          <mat-icon>inbox</mat-icon>
+          <p>No daily data available. Please load a report.</p>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- ═══ MONTHLY TAB ═══ -->
+    <mat-tab label="Monthly">
+      <ng-template mat-tab-label>
+        <mat-icon>calendar_month</mat-icon> Monthly
+      </ng-template>
+      
+      <div class="tab-content">
+        <div class="filter-section">
+          <div class="filter-row">
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>Year</mat-label>
+              <mat-select [(ngModel)]="monthlyYear">
+                <mat-option *ngFor="let y of years" [value]="y">{{ y }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>Month</mat-label>
+              <mat-select [(ngModel)]="monthlyMonth">
+                <mat-option *ngFor="let m of [1,2,3,4,5,6,7,8,9,10,11,12]" [value]="m">
+                  {{ getMonthName(m) }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+            <button mat-raised-button class="btn-load" (click)="loadMonthly()" [disabled]="monthlyLoading">
+              <mat-icon>search</mat-icon> Load Report
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="monthlyLoading" class="loading-state">
+          <mat-spinner diameter="40"></mat-spinner>
+          <p>Loading monthly report...</p>
+        </div>
+
+        <div *ngIf="monthlyData && !monthlyLoading" class="report-content">
+          <div class="summary-cards">
+            <div class="summary-card">
+              <div class="card-icon orders">
+                <mat-icon>shopping_cart</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Orders</span>
+                <span class="card-value">{{ monthlyData.totalOrders }}</span>
+              </div>
+            </div>
+            <div class="summary-card">
+              <div class="card-icon revenue">
+                <mat-icon>attach_money</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Sales</span>
+                <span class="card-value">৳{{ monthlyData.totalSales | number:'1.2-2' }}</span>
+              </div>
+            </div>
+            <div class="summary-card profit">
+              <div class="card-icon">
+                <mat-icon>trending_up</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Profit</span>
+                <span class="card-value">৳{{ monthlyData.totalProfit | number:'1.2-2' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-section">
+            <div class="section-header">
+              <h3><mat-icon>calendar_today</mat-icon> Daily Sales - {{ monthlyData.monthName }} {{ monthlyData.year }}</h3>
+              <span class="section-badge">{{ monthlyData.dailySales.length || 0 }} Days</span>
+            </div>
+            <div class="table-wrapper">
+              <table mat-table [dataSource]="monthlyData.dailySales" class="modern-table">
+                <ng-container matColumnDef="label">
+                  <th mat-header-cell *matHeaderCellDef> Date </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.label }} </td>
+                </ng-container>
+                <ng-container matColumnDef="totalInvoices">
+                  <th mat-header-cell *matHeaderCellDef> Invoices </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.totalInvoices }} </td>
+                </ng-container>
+                <ng-container matColumnDef="grandTotal">
+                  <th mat-header-cell *matHeaderCellDef> Grand Total </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.grandTotal | number:'1.2-2' }} </td>
+                </ng-container>
+                <ng-container matColumnDef="paidAmount">
+                  <th mat-header-cell *matHeaderCellDef> Paid </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.paidAmount | number:'1.2-2' }} </td>
+                </ng-container>
+                <ng-container matColumnDef="dueAmount">
+                  <th mat-header-cell *matHeaderCellDef> Due </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.dueAmount | number:'1.2-2' }} </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="!monthlyData && !monthlyLoading" class="empty-state">
+          <mat-icon>inbox</mat-icon>
+          <p>No monthly data available. Please load a report.</p>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- ═══ YEARLY TAB ═══ -->
+    <mat-tab label="Yearly">
+      <ng-template mat-tab-label>
+        <mat-icon>calendar_view_year</mat-icon> Yearly
+      </ng-template>
+      
+      <div class="tab-content">
+        <div class="filter-section">
+          <div class="filter-row">
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>Year</mat-label>
+              <mat-select [(ngModel)]="yearlyYear">
+                <mat-option *ngFor="let y of years" [value]="y">{{ y }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <button mat-raised-button class="btn-load" (click)="loadYearly()" [disabled]="yearlyLoading">
+              <mat-icon>search</mat-icon> Load Report
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="yearlyLoading" class="loading-state">
+          <mat-spinner diameter="40"></mat-spinner>
+          <p>Loading yearly report...</p>
+        </div>
+
+        <div *ngIf="yearlyData && !yearlyLoading" class="report-content">
+          <div class="summary-cards">
+            <div class="summary-card">
+              <div class="card-icon orders">
+                <mat-icon>shopping_cart</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Orders</span>
+                <span class="card-value">{{ yearlyData.totalOrders }}</span>
+              </div>
+            </div>
+            <div class="summary-card">
+              <div class="card-icon revenue">
+                <mat-icon>attach_money</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Sales</span>
+                <span class="card-value">৳{{ yearlyData.totalSales | number:'1.2-2' }}</span>
+              </div>
+            </div>
+            <div class="summary-card profit">
+              <div class="card-icon">
+                <mat-icon>trending_up</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Profit</span>
+                <span class="card-value">৳{{ yearlyData.totalProfit | number:'1.2-2' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-section">
+            <div class="section-header">
+              <h3><mat-icon>calendar_view_year</mat-icon> Monthly Sales - {{ yearlyData.year }}</h3>
+              <span class="section-badge">{{ yearlyData.monthlySales.length || 0 }} Months</span>
+            </div>
+            <div class="table-wrapper">
+              <table mat-table [dataSource]="yearlyData.monthlySales" class="modern-table">
+                <ng-container matColumnDef="monthName">
+                  <th mat-header-cell *matHeaderCellDef> Month </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.monthName }} </td>
+                </ng-container>
+                <ng-container matColumnDef="totalOrders">
+                  <th mat-header-cell *matHeaderCellDef> Orders </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.totalOrders }} </td>
+                </ng-container>
+                <ng-container matColumnDef="totalSales">
+                  <th mat-header-cell *matHeaderCellDef> Total Sales </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.totalSales | number:'1.2-2' }} </td>
+                </ng-container>
+                <ng-container matColumnDef="totalProfit">
+                  <th mat-header-cell *matHeaderCellDef> Profit </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.totalProfit | number:'1.2-2' }} </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="yearlyColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: yearlyColumns;"></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="!yearlyData && !yearlyLoading" class="empty-state">
+          <mat-icon>inbox</mat-icon>
+          <p>No yearly data available. Please load a report.</p>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- ═══ RANGE TAB ═══ -->
+    <mat-tab label="Range">
+      <ng-template mat-tab-label>
+        <mat-icon>date_range</mat-icon> Range
+      </ng-template>
+      
+      <div class="tab-content">
+        <div class="filter-section">
+          <div class="filter-row">
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>From Date</mat-label>
+              <input matInput type="date" [(ngModel)]="fromDate">
+              <mat-icon matSuffix>calendar_today</mat-icon>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>To Date</mat-label>
+              <input matInput type="date" [(ngModel)]="toDate">
+              <mat-icon matSuffix>calendar_today</mat-icon>
+            </mat-form-field>
+            <button mat-raised-button class="btn-load" (click)="loadRange()" [disabled]="rangeLoading">
+              <mat-icon>search</mat-icon> Load Report
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="rangeLoading" class="loading-state">
+          <mat-spinner diameter="40"></mat-spinner>
+          <p>Loading range report...</p>
+        </div>
+
+        <div *ngIf="rangeData.length > 0 && !rangeLoading" class="report-content">
+          <div class="summary-cards">
+            <div class="summary-card">
+              <div class="card-icon orders">
+                <mat-icon>shopping_cart</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Orders</span>
+                <span class="card-value">{{ rangeTotalOrders }}</span>
+              </div>
+            </div>
+            <div class="summary-card">
+              <div class="card-icon revenue">
+                <mat-icon>attach_money</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Revenue</span>
+                <span class="card-value">৳{{ rangeTotalRevenue | number:'1.2-2' }}</span>
+              </div>
+            </div>
+            <div class="summary-card">
+              <div class="card-icon paid">
+                <mat-icon>check_circle</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Paid</span>
+                <span class="card-value">৳{{ rangeTotalPaid | number:'1.2-2' }}</span>
+              </div>
+            </div>
+            <div class="summary-card due">
+              <div class="card-icon">
+                <mat-icon>warning</mat-icon>
+              </div>
+              <div class="card-info">
+                <span class="card-label">Total Due</span>
+                <span class="card-value">৳{{ rangeTotalDue | number:'1.2-2' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-section">
+            <div class="section-header">
+              <h3><mat-icon>date_range</mat-icon> Sales from {{ fromDate | date:'mediumDate' }} to {{ toDate | date:'mediumDate' }}</h3>
+              <span class="section-badge">{{ rangeData.length }} Records</span>
+            </div>
+            <div class="table-wrapper">
+              <table mat-table [dataSource]="rangeData" class="modern-table">
+                <ng-container matColumnDef="label">
+                  <th mat-header-cell *matHeaderCellDef> Date </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.label }} </td>
+                </ng-container>
+                <ng-container matColumnDef="totalInvoices">
+                  <th mat-header-cell *matHeaderCellDef> Invoices </th>
+                  <td mat-cell *matCellDef="let item"> {{ item.totalInvoices }} </td>
+                </ng-container>
+                <ng-container matColumnDef="grandTotal">
+                  <th mat-header-cell *matHeaderCellDef> Grand Total </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.grandTotal | number:'1.2-2' }} </td>
+                </ng-container>
+                <ng-container matColumnDef="paidAmount">
+                  <th mat-header-cell *matHeaderCellDef> Paid </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.paidAmount | number:'1.2-2' }} </td>
+                </ng-container>
+                <ng-container matColumnDef="dueAmount">
+                  <th mat-header-cell *matHeaderCellDef> Due </th>
+                  <td mat-cell *matCellDef="let item"> ৳{{ item.dueAmount | number:'1.2-2' }} </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="rangeData.length === 0 && !rangeLoading" class="empty-state">
+          <mat-icon>inbox</mat-icon>
+          <p>No range data available. Please load a report.</p>
+        </div>
+      </div>
+    </mat-tab>
+
+  </mat-tab-group>
+
+</div>

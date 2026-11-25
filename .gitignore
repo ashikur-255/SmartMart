@@ -1,0 +1,16 @@
+cat <<EOT > .gitignore
+# Frontend
+**/node_modules/
+**/dist/
+**/build/
+
+# Backend (.NET)
+**/.vs/
+**/bin/
+**/obj/
+*.user
+
+# Environment & Local files
+**/.env
+**/.env.local
+EOT

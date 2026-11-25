@@ -1,0 +1,152 @@
+<div class="page-wrapper">
+
+  <!-- ─── Header ──────────────────────────────────────────── -->
+  <div class="page-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <mat-icon>branding_watermark</mat-icon>
+      </div>
+      <div>
+        <h2>Brand List</h2>
+        <p class="header-subtitle">Manage your product brands</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="count-badge">{{ totalBrands }} Brands</span>
+      <button mat-stroked-button class="btn-pdf" (click)="exportPDF()" matTooltip="Export as PDF">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-stroked-button class="btn-excel" (click)="exportExcel()" matTooltip="Export as Excel">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-primary" (click)="openNew()">
+        <mat-icon>add</mat-icon> New Brand
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Stats Grid ──────────────────────────────────────── -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon total">
+        <mat-icon>branding_watermark</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Total Brands</span>
+        <span class="stat-value">{{ totalBrands }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Filter Bar ───────────────────────────────────────── -->
+  <div class="filter-bar">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="filter-search">
+        <mat-label>🔍 Search</mat-label>
+        <input matInput [(ngModel)]="search" (input)="applyFilter()"
+               placeholder="Search by brand name or description">
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
+      <button mat-stroked-button class="reset-btn" (click)="resetFilters()">
+        <mat-icon>refresh</mat-icon> Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Loading ──────────────────────────────────────────── -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="40"></mat-spinner>
+    <p>Loading brands...</p>
+  </div>
+
+  <!-- ─── Table ────────────────────────────────────────────── -->
+  <div class="table-wrap" *ngIf="!loading && filtered.length > 0">
+    <table mat-table [dataSource]="filtered" class="modern-table">
+
+      <!-- Name -->
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Brand Name</th>
+        <td mat-cell *matCellDef="let b">
+          <span class="brand-name">{{ b.brandName }}</span>
+        </td>
+      </ng-container>
+
+      <!-- Description -->
+      <ng-container matColumnDef="description">
+        <th mat-header-cell *matHeaderCellDef>Description</th>
+        <td mat-cell *matCellDef="let b">
+          <span class="brand-desc">{{ b.description || '—' }}</span>
+        </td>
+      </ng-container>
+
+      <!-- Actions -->
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef>Actions</th>
+        <td mat-cell *matCellDef="let b">
+          <button mat-icon-button class="btn-edit" (click)="openEdit(b)" matTooltip="Edit Brand">
+            <mat-icon>edit</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+      <tr mat-row *matRowDef="let r; columns: displayedColumns" class="table-row"></tr>
+
+    </table>
+  </div>
+
+  <!-- ─── Empty State ──────────────────────────────────────── -->
+  <div class="empty-state" *ngIf="!loading && filtered.length === 0">
+    <div class="empty-icon">
+      <mat-icon>branding_watermark</mat-icon>
+    </div>
+    <p>No brands found</p>
+    <span *ngIf="brands.length > 0">Try adjusting your search</span>
+    <span *ngIf="brands.length === 0">Start adding brands to your system</span>
+    <button mat-raised-button class="btn-primary" (click)="openNew()" *ngIf="brands.length === 0">
+      <mat-icon>add</mat-icon> Add First Brand
+    </button>
+  </div>
+
+  <!-- ─── Form Overlay ──────────────────────────────────────── -->
+  <div class="form-overlay" *ngIf="showForm">
+    <div class="form-card">
+      <div class="form-header">
+        <span class="form-title">{{ editId ? '✏️ Edit Brand' : '➕ New Brand' }}</span>
+        <button mat-icon-button class="btn-close-form" (click)="cancel()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <mat-divider></mat-divider>
+
+      <form [formGroup]="form">
+        <!-- Brand Name -->
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Brand Name *</mat-label>
+          <input matInput formControlName="brandName" placeholder="e.g. Apple, Samsung, Nike">
+          <mat-error *ngIf="form.get('brandName')?.hasError('required')">Required</mat-error>
+        </mat-form-field>
+
+        <!-- Description -->
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Description</mat-label>
+          <textarea matInput formControlName="description" rows="3" 
+                    placeholder="Brief description of the brand (optional)"></textarea>
+        </mat-form-field>
+      </form>
+
+      <div class="form-actions">
+        <button mat-stroked-button class="btn-cancel" (click)="cancel()" [disabled]="saving">
+          Cancel
+        </button>
+        <button mat-raised-button class="btn-save" (click)="save()" [disabled]="saving || form.invalid">
+          <mat-spinner *ngIf="saving" diameter="18" class="btn-spinner"></mat-spinner>
+          <mat-icon *ngIf="!saving">save</mat-icon>
+          {{ saving ? 'Saving...' : 'Save Brand' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

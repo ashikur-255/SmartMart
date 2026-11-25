@@ -1,0 +1,307 @@
+<!-- src/app/components/dashboard/dashboard.component.html -->
+
+<div class="dashboard-container">
+
+  <!-- ─── Loading State ────────────────────────────────────────── -->
+  <div *ngIf="loading" class="loading-overlay">
+    <div class="loading-spinner">
+      <div class="spinner-ring"></div>
+      <p>Loading dashboard...</p>
+    </div>
+  </div>
+
+  <!-- ─── Dashboard Content ───────────────────────────────────── -->
+  <ng-container *ngIf="!loading">
+
+    <!-- ════════════════════════════════════════════════════════════════
+         HEADER SECTION
+    ════════════════════════════════════════════════════════════════ -->
+    <header class="dashboard-header">
+      <div class="header-left">
+        <div class="greeting-section">
+          <h1 class="greeting-title">
+             {{ getGreeting() }}, {{ fullName }}! 👋
+          </h1>
+          <p class="greeting-subtitle">
+            Here's what's happening with your business today
+          </p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="header-date">
+          <mat-icon>calendar_today</mat-icon>
+          <span>{{ currentDate | date:'EEEE, dd MMMM yyyy' }}</span>
+        </div>
+        <button class="refresh-btn" (click)="refresh()" title="Refresh Dashboard">
+          <mat-icon>refresh</mat-icon>
+        </button>
+        <div class="user-profile" (click)="goToProfile()">
+          <div class="avatar" [style.background]="'linear-gradient(135deg, #3b82f6, #8b5cf6)'">
+            {{ getInitials(fullName) }}
+          </div>
+        </div>
+        <button class="logout-btn" (click)="logout()" title="Logout">
+          <mat-icon>logout</mat-icon>
+        </button>
+      </div>
+    </header>
+
+    <!-- ════════════════════════════════════════════════════════════════
+         STATS CARDS
+    ════════════════════════════════════════════════════════════════ -->
+    <section class="stats-section">
+      <div class="stats-grid">
+        <!-- Today's Revenue -->
+        <div class="stat-card" (click)="goToSales()">
+          <div class="stat-card-icon blue">
+            <mat-icon>trending_up</mat-icon>
+          </div>
+          <div class="stat-card-content">
+            <span class="stat-label">Today's Revenue</span>
+            <span class="stat-value">৳{{ stats.todaySales | number:'1.0-0' }}</span>
+            <div class="stat-footer">
+              <span class="stat-change positive">↑ 12.5%</span>
+              <span class="stat-sub">vs yesterday</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Orders -->
+        <div class="stat-card" (click)="goToSales()">
+          <div class="stat-card-icon green">
+            <mat-icon>receipt_long</mat-icon>
+          </div>
+          <div class="stat-card-content">
+            <span class="stat-label">Total Orders</span>
+            <span class="stat-value">{{ stats.totalOrders | number }}</span>
+            <div class="stat-footer">
+              <span class="stat-change positive">↑ 8%</span>
+              <span class="stat-sub">this month</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Returns -->
+        <div class="stat-card" (click)="goToReturns()">
+          <div class="stat-card-icon orange">
+            <mat-icon>assignment_return</mat-icon>
+          </div>
+          <div class="stat-card-content">
+            <span class="stat-label">Returns</span>
+            <span class="stat-value">{{ returnCount }}</span>
+            <div class="stat-footer">
+              <span class="stat-change neutral">৳{{ returnAmount | number:'1.0-0' }}</span>
+              <span class="stat-sub">total amount</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Products -->
+        <div class="stat-card" (click)="goToProducts()">
+          <div class="stat-card-icon purple">
+            <mat-icon>inventory_2</mat-icon>
+          </div>
+          <div class="stat-card-content">
+            <span class="stat-label">Products</span>
+            <span class="stat-value">{{ stats.totalProducts | number }}</span>
+            <div class="stat-footer">
+              <span class="stat-change neutral">—</span>
+              <span class="stat-sub">in inventory</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Customers -->
+        <div class="stat-card" (click)="goToCustomers()">
+          <div class="stat-card-icon pink">
+            <mat-icon>people</mat-icon>
+          </div>
+          <div class="stat-card-content">
+            <span class="stat-label">Customers</span>
+            <span class="stat-value">{{ stats.totalCustomers | number }}</span>
+            <div class="stat-footer">
+              <span class="stat-change positive">↑ 5%</span>
+              <span class="stat-sub">new this month</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Low Stock -->
+        <div class="stat-card warning" (click)="goToProducts()">
+          <div class="stat-card-icon red">
+            <mat-icon>warning</mat-icon>
+          </div>
+          <div class="stat-card-content">
+            <span class="stat-label">Low Stock</span>
+            <span class="stat-value" [class.danger]="stats.lowStockCount > 0">
+              {{ stats.lowStockCount }}
+            </span>
+            <div class="stat-footer">
+              <span class="stat-change" [class.danger]="stats.lowStockCount > 0" [class.success]="stats.lowStockCount === 0">
+                {{ stats.lowStockCount > 0 ? '⚠️ Needs attention' : '✓ All good' }}
+              </span>
+              <span class="stat-sub">items</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════
+         CHARTS SECTION
+    ════════════════════════════════════════════════════════════════ -->
+    <section class="charts-section">
+      <div class="chart-card sales-chart">
+        <div class="chart-header">
+          <div class="chart-header-left">
+            <span class="chart-icon">📊</span>
+            <div>
+              <h3>Sales Overview</h3>
+              <p class="chart-subtitle">Weekly sales performance</p>
+            </div>
+          </div>
+          <div class="chart-header-right">
+            <div class="chart-period-btns">
+              <button class="period-btn" [class.active]="selectedPeriod === 'daily'" (click)="changePeriod('daily')">Daily</button>
+              <button class="period-btn" [class.active]="selectedPeriod === 'weekly'" (click)="changePeriod('weekly')">Weekly</button>
+              <button class="period-btn" [class.active]="selectedPeriod === 'monthly'" (click)="changePeriod('monthly')">Monthly</button>
+              <button class="period-btn" [class.active]="selectedPeriod === 'yearly'" (click)="changePeriod('yearly')">Yearly</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas #salesChart></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card category-chart">
+        <div class="chart-header">
+          <div class="chart-header-left">
+            <span class="chart-icon">🎯</span>
+            <div>
+              <h3>Sales by Category</h3>
+              <p class="chart-subtitle">Product category distribution</p>
+            </div>
+          </div>
+          <div class="chart-header-right">
+            <span class="chart-badge">{{ categoryDataPoints.length }} categories</span>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas #categoryChart></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════
+         RECENT ORDERS & TOP PRODUCTS
+    ════════════════════════════════════════════════════════════════ -->
+    <section class="content-grid">
+      <!-- Recent Orders -->
+      <div class="content-card orders-card">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon">🕐</span>
+            <span class="card-title">Recent Orders</span>
+            <span class="card-badge">{{ recentOrders.length }}</span>
+          </div>
+          <a class="view-all-link" (click)="goToSales()">
+            View All <mat-icon>arrow_forward</mat-icon>
+          </a>
+        </div>
+
+        <div *ngIf="recentOrders.length > 0" class="orders-list">
+          <div class="order-item" *ngFor="let order of recentOrders; let i = index">
+            <div class="order-index">{{ i + 1 }}</div>
+            <div class="order-info">
+              <span class="order-id">#{{ order.orderNo || order.id }}</span>
+              <span class="order-customer">{{ order.customerName || 'Walk-in' }}</span>
+            </div>
+            <div class="order-meta">
+              <span class="order-amount">৳{{ order.amount | number:'1.0-0' }}</span>
+              <span class="status-badge" [class]="getStatusClass(order.status)">
+                {{ order.status || 'Pending' }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="recentOrders.length === 0" class="empty-state">
+          <mat-icon>receipt_long</mat-icon>
+          <p>No recent orders found</p>
+          <span>Orders will appear here once created</span>
+        </div>
+      </div>
+
+      <!-- Top Products -->
+      <div class="content-card products-card">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon">🏆</span>
+            <span class="card-title">Top Products</span>
+            <span class="card-badge">{{ topProducts.length }}</span>
+          </div>
+          <a class="view-all-link" (click)="goToProducts()">
+            View All <mat-icon>arrow_forward</mat-icon>
+          </a>
+        </div>
+
+        <div *ngIf="topProducts.length > 0" class="products-list">
+          <div class="product-item" *ngFor="let product of topProducts; let i = index">
+            <div class="product-rank">
+              <span class="rank-badge" [class.gold]="i === 0" [class.silver]="i === 1" [class.bronze]="i === 2">
+                #{{ i + 1 }}
+              </span>
+            </div>
+            <div class="product-info">
+              <span class="product-name">{{ product.name }}</span>
+              <span class="product-sales">{{ product.sales || 0 }} units sold</span>
+            </div>
+            <div class="product-bar">
+              <div class="product-bar-fill" [style.width.%]="getProductPercentage(i)"></div>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="topProducts.length === 0" class="empty-state">
+          <mat-icon>inventory_2</mat-icon>
+          <p>No sales data yet</p>
+          <span>Top products will appear here</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════
+         QUICK ACTIONS
+    ════════════════════════════════════════════════════════════════ -->
+    <section class="quick-actions">
+      <button class="quick-action-btn primary" (click)="goToPos()">
+        <span class="action-icon">🛒</span>
+        <span class="action-label">New Sale</span>
+        <span class="action-shortcut">POS</span>
+      </button>
+      <button class="quick-action-btn secondary" (click)="goToNewPurchase()">
+        <span class="action-icon">📦</span>
+        <span class="action-label">New Purchase</span>
+        <span class="action-shortcut">Ctrl+P</span>
+      </button>
+      <button class="quick-action-btn secondary" (click)="goToProducts()">
+        <span class="action-icon">📱</span>
+        <span class="action-label">Add Product</span>
+        <span class="action-shortcut">Ctrl+N</span>
+      </button>
+      <button class="quick-action-btn secondary" (click)="goToNewReturn()">
+        <span class="action-icon">↩️</span>
+        <span class="action-label">New Return</span>
+        <span class="action-shortcut">Ctrl+R</span>
+      </button>
+      <button class="quick-action-btn secondary" (click)="goToReports()">
+        <span class="action-icon">📊</span>
+        <span class="action-label">Reports</span>
+        <span class="action-shortcut">Ctrl+Shift+R</span>
+      </button>
+    </section>
+
+  </ng-container>
+
+</div>

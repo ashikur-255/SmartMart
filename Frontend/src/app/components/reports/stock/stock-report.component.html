@@ -1,0 +1,281 @@
+<!-- src/app/components/reports/stock/stock-report.component.html -->
+
+<div class="stock-report-container">
+
+  <!-- ─── Header ──────────────────────────────────────────── -->
+  <div class="report-header">
+    <div class="header-left">
+      <div class="header-icon-wrapper">
+        <mat-icon>inventory_2</mat-icon>
+      </div>
+      <div>
+        <h1>📦 Stock Report</h1>
+        <p class="subtitle">Complete inventory analysis with stock movement history</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button mat-raised-button class="btn-pdf" (click)="exportPDF()" 
+              [disabled]="filtered.length === 0 || loading || isExporting">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-raised-button class="btn-excel" (click)="exportExcel()" 
+              [disabled]="filtered.length === 0 || loading || isExporting">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-csv" (click)="exportCSV()" 
+              [disabled]="filtered.length === 0 || loading || isExporting">
+        <mat-icon>text_snippet</mat-icon> CSV
+      </button>
+      <button mat-raised-button class="btn-refresh" (click)="loadReport()" [disabled]="loading">
+        <mat-icon [class.spinning]="loading">refresh</mat-icon>
+        {{ loading ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Statistics Cards ────────────────────────────────── -->
+  <div class="stats-cards" *ngIf="!loading">
+    <div class="stat-card total">
+      <div class="stat-icon"><mat-icon>inventory</mat-icon></div>
+      <div class="stat-content">
+        <span class="stat-value">{{ totalProducts }}</span>
+        <span class="stat-label">Total Products</span>
+      </div>
+    </div>
+    <div class="stat-card value">
+      <div class="stat-icon"><mat-icon>payments</mat-icon></div>
+      <div class="stat-content">
+        <span class="stat-value">৳{{ totalStockValue | number:'1.0-0' }}</span>
+        <span class="stat-label">Stock Value</span>
+      </div>
+    </div>
+    <div class="stat-card low">
+      <div class="stat-icon"><mat-icon>warning</mat-icon></div>
+      <div class="stat-content">
+        <span class="stat-value">{{ lowStockCount + outOfStockCount }}</span>
+        <span class="stat-label">Low/Out of Stock</span>
+      </div>
+    </div>
+    <div class="stat-card entries">
+      <div class="stat-icon"><mat-icon>swap_horiz</mat-icon></div>
+      <div class="stat-content">
+        <span class="stat-value">{{ totalStockEntries }}</span>
+        <span class="stat-label">Total Stock Entries</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Filters ──────────────────────────────────────────── -->
+  <mat-card class="filter-card">
+    <mat-card-content>
+      <div class="filter-section">
+        <mat-form-field appearance="outline" class="search-field">
+          <mat-label>Search Product</mat-label>
+          <input matInput [(ngModel)]="search" (input)="applyFilter()" 
+                 placeholder="Search by name, barcode or category">
+          <mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+        
+        <mat-checkbox [(ngModel)]="showLowStockOnly" (change)="applyFilter()" class="filter-checkbox">
+          <mat-icon>warning</mat-icon> Show Low Stock Only
+        </mat-checkbox>
+        
+        <div class="filter-count">
+          <span class="count-badge">{{ filtered.length }}</span>
+          <span class="count-label">of {{ stocks.length }} products</span>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- ─── Loading State ────────────────────────────────────── -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="48"></mat-spinner>
+    <p>Loading stock data...</p>
+  </div>
+
+  <!-- ─── Table ────────────────────────────────────────────── -->
+  <div *ngIf="!loading" class="table-container">
+    <div class="table-toolbar">
+      <div class="toolbar-left">
+        <span class="toolbar-title">📋 Stock List</span>
+        <span class="toolbar-badge">{{ filtered.length }} items</span>
+      </div>
+      <div class="toolbar-right">
+        <span class="sort-label">Sort by:</span>
+        <mat-select [(ngModel)]="sortBy" (selectionChange)="applyFilter()" class="sort-select">
+          <mat-option value="productName">Product Name</mat-option>
+          <mat-option value="categoryName">Category</mat-option>
+          <mat-option value="currentStock">Stock</mat-option>
+          <mat-option value="stockValue">Stock Value</mat-option>
+        </mat-select>
+        <button mat-icon-button (click)="toggleSort(sortBy)" matTooltip="Toggle sort order">
+          <mat-icon>{{ sortOrder === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+        </button>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table mat-table [dataSource]="filtered" class="modern-table">
+
+        <!-- Product Column -->
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef (click)="toggleSort('productName')" class="sortable-header">
+            Product <mat-icon>sort</mat-icon>
+          </th>
+          <td mat-cell *matCellDef="let item">
+            <div class="product-info">
+              <div class="product-name-wrapper" (click)="toggleHistoryRow(item.productId)">
+                <span class="product-name">{{ item.productName }}</span>
+                <button mat-icon-button class="expand-btn" matTooltip="View stock history">
+                  <mat-icon>{{ isRowExpanded(item.productId) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                </button>
+              </div>
+              <span class="product-meta" *ngIf="item.barcode">🔲 {{ item.barcode }}</span>
+              <span class="product-meta" *ngIf="item.lastStockEntryDate">
+                📅 Last entry: {{ item.lastStockEntryDate | date:'dd MMM yyyy' }}
+                <span *ngIf="item.lastStockEntryBy">by {{ item.lastStockEntryBy }}</span>
+              </span>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Category Column -->
+        <ng-container matColumnDef="category">
+          <th mat-header-cell *matHeaderCellDef (click)="toggleSort('categoryName')" class="sortable-header">
+            Category <mat-icon>sort</mat-icon>
+          </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="category-chip">{{ item.categoryName || 'Uncategorized' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Stock Column -->
+        <ng-container matColumnDef="stock">
+          <th mat-header-cell *matHeaderCellDef (click)="toggleSort('currentStock')" class="sortable-header">
+            Stock <mat-icon>sort</mat-icon>
+          </th>
+          <td mat-cell *matCellDef="let item">
+            <div class="stock-cell">
+              <span class="stock-value" [class.low]="item.isLowStock" [class.out]="item.currentStock === 0">
+                {{ item.currentStock }}
+              </span>
+              <span class="stock-unit">{{ item.uomShortName || 'pcs' }}</span>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Reorder Column -->
+        <ng-container matColumnDef="reorder">
+          <th mat-header-cell *matHeaderCellDef>Reorder Level</th>
+          <td mat-cell *matCellDef="let item">
+            <span class="reorder-value">{{ item.reorderLevel }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Value Column -->
+        <ng-container matColumnDef="value">
+          <th mat-header-cell *matHeaderCellDef (click)="toggleSort('stockValue')" class="sortable-header">
+            Value <mat-icon>sort</mat-icon>
+          </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="value-amount">৳{{ item.stockValue | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Status Column -->
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let item">
+            <span class="status-badge" [style.background]="getStatusColor(item)">
+              <mat-icon>{{ getStatusIcon(item) }}</mat-icon>
+              {{ getStockStatus(item) }}
+            </span>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="table-row"></tr>
+
+      </table>
+    </div>
+
+    <!-- ─── Stock History Expansion Panels ──────────────────── -->
+    <div *ngFor="let item of filtered">
+      <div *ngIf="isRowExpanded(item.productId)" class="history-panel">
+        <div class="history-header">
+          <h4>📊 Stock Movement History - {{ item.productName }}</h4>
+          <div class="history-summary">
+            <span class="summary-item">
+              <span class="summary-label">Total Entries:</span>
+              <span class="summary-value">{{ item.totalStockEntries || 0 }}</span>
+            </span>
+            <span class="summary-item">
+              <span class="summary-label">Stock Out:</span>
+              <span class="summary-value">{{ item.totalStockOut || 0 }}</span>
+            </span>
+            <span class="summary-item">
+              <span class="summary-label">Damaged:</span>
+              <span class="summary-value" style="color: #ef4444;">{{ item.damagedStock || 0 }}</span>
+            </span>
+            <span class="summary-item">
+              <span class="summary-label">Turnover:</span>
+              <span class="summary-value">{{ item.stockTurnover || 0 }}x</span>
+            </span>
+          </div>
+        </div>
+        <div class="history-table-wrapper">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Quantity</th>
+                <th>Previous</th>
+                <th>New</th>
+                <th>Performed By</th>
+                <th>Reference</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let history of item.stockHistory || []">
+                <td>{{ history.entryDate | date:'dd MMM yyyy, h:mm a' }}</td>
+                <td>
+                  <span class="history-type" [style.background]="getEntryTypeColor(history.entryType)">
+                    <mat-icon>{{ getEntryTypeIcon(history.entryType) }}</mat-icon>
+                    {{ history.entryType }}
+                  </span>
+                </td>
+                <td [class.positive]="history.quantity > 0" [class.negative]="history.quantity < 0">
+                  {{ history.quantity }}
+                </td>
+                <td>{{ history.previousStock }}</td>
+                <td>{{ history.newStock }}</td>
+                <td>{{ history.performedBy || 'System' }}</td>
+                <td>{{ history.referenceNo || '-' }}</td>
+                <td>{{ history.note || '-' }}</td>
+              </tr>
+              <tr *ngIf="!(item.stockHistory && item.stockHistory.length > 0)">
+                <td colspan="8" class="no-history">No stock history available for this product</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Empty State ──────────────────────────────────────── -->
+    <div *ngIf="filtered.length === 0" class="empty-state">
+      <div class="empty-icon">
+        <mat-icon>inventory_2</mat-icon>
+      </div>
+      <h3>No Products Found</h3>
+      <p>Try adjusting your search or filter criteria</p>
+      <button mat-raised-button (click)="search = ''; showLowStockOnly = false; applyFilter()">
+        <mat-icon>restart_alt</mat-icon> Reset Filters
+      </button>
+    </div>
+  </div>
+
+</div>

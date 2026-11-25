@@ -1,0 +1,18 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using static SmartMart.Domain.Enums.Enums;
+
+namespace SmartMart.Application.DTOs.StockAdjustmentDtos
+{
+    public class CreateStockAdjustmentDto
+    {
+        public int ProductId { get; set; }
+        public AdjustmentType AdjustmentType { get; set; }
+        public int Quantity { get; set; }   // সবসময় positive number দিতে হবে
+        public string? Reason { get; set; }
+        public string? Note { get; set; }
+    }
+}

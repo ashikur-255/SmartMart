@@ -1,0 +1,338 @@
+<!-- src/app/components/reports/customer-due/customer-due-report.component.html -->
+
+<div class="customer-due-container">
+
+  <!-- ─── Header Section ────────────────────────────────────── -->
+  <div class="report-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <mat-icon>people</mat-icon>
+      </div>
+      <div class="header-info">
+        <h1>Customer Due Report</h1>
+        <p class="subtitle">Complete analysis of customer outstanding dues</p>
+        <div class="report-meta">
+          <span class="meta-item">
+            <mat-icon>calendar_today</mat-icon>
+            Generated: {{ currentDate | date:'medium' }}
+          </span>
+          <span class="meta-item">
+            <mat-icon>people</mat-icon>
+            {{ data.length }} Customers
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button mat-raised-button class="btn-pdf" (click)="exportPDF()" [disabled]="loading || filtered.length === 0">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-raised-button class="btn-excel" (click)="exportExcel()" [disabled]="loading || filtered.length === 0">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-csv" (click)="exportCSV()" [disabled]="loading || filtered.length === 0">
+        <mat-icon>text_snippet</mat-icon> CSV
+      </button>
+      <button mat-raised-button class="btn-refresh" (click)="loadReport()" [disabled]="loading">
+        <mat-icon [class.spinning]="loading">refresh</mat-icon>
+        {{ loading ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Summary Cards ────────────────────────────────────── -->
+  <div *ngIf="!loading && data.length > 0" class="summary-grid">
+    <div class="summary-card customers">
+      <div class="card-icon"><mat-icon>people</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">{{ stats.totalCustomers }}</span>
+        <span class="card-label">Total Customers</span>
+        <span class="card-sub" *ngIf="stats.customersWithDue > 0">
+          {{ stats.customersWithDue }} have due
+        </span>
+      </div>
+    </div>
+
+    <div class="summary-card sales">
+      <div class="card-icon"><mat-icon>shopping_cart</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ stats.totalSales | number:'1.0-0' }}</span>
+        <span class="card-label">Total Sales</span>
+        <span class="card-sub">From {{ data.length }} customers</span>
+      </div>
+    </div>
+
+    <div class="summary-card paid">
+      <div class="card-icon"><mat-icon>payments</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ stats.totalPaid | number:'1.0-0' }}</span>
+        <span class="card-label">Total Paid</span>
+        <span class="card-sub">{{ stats.collectionRate | number:'1.0-0' }}% collection rate</span>
+      </div>
+    </div>
+
+    <div class="summary-card due">
+      <div class="card-icon"><mat-icon>warning</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value" style="color: #ef4444;">৳{{ stats.totalCurrentDue | number:'1.0-0' }}</span>
+        <span class="card-label">Total Due</span>
+        <span class="card-sub">{{ getTotalDuePercentage() | number:'1.0-0' }}% of sales</span>
+      </div>
+    </div>
+
+    <div class="summary-card avg-due">
+      <div class="card-icon"><mat-icon>trending_up</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ stats.averageDue | number:'1.0-0' }}</span>
+        <span class="card-label">Average Due</span>
+        <span class="card-sub">Per customer</span>
+      </div>
+    </div>
+
+    <div class="summary-card max-due">
+      <div class="card-icon"><mat-icon>expand</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ stats.maxDue | number:'1.0-0' }}</span>
+        <span class="card-label">Maximum Due</span>
+        <span class="card-sub">Highest outstanding</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Filter Section ────────────────────────────────────── -->
+  <mat-card class="filter-card">
+    <mat-card-content>
+      <div class="filter-row">
+        <mat-form-field appearance="outline" class="search-field">
+          <mat-label>Search Customers</mat-label>
+          <input matInput [(ngModel)]="search" (input)="applyFilters()" placeholder="Name, Phone, Email">
+          <mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+
+        <div class="filter-chips">
+          <button mat-button class="filter-chip" [class.active]="dueFilter === 'all'" (click)="changeDueFilter('all')">
+            <mat-icon>people</mat-icon> All
+          </button>
+          <button mat-button class="filter-chip" [class.active]="dueFilter === 'has-due'" (click)="changeDueFilter('has-due')">
+            <mat-icon>warning</mat-icon> Has Due
+            <span class="chip-badge">{{ getCustomersWithDueCount() }}</span>
+          </button>
+          <button mat-button class="filter-chip" [class.active]="dueFilter === 'no-due'" (click)="changeDueFilter('no-due')">
+            <mat-icon>check_circle</mat-icon> No Due
+            <span class="chip-badge">{{ getCustomersWithoutDueCount() }}</span>
+          </button>
+          <button mat-button class="filter-chip" [class.active]="dueFilter === 'overdue'" (click)="changeDueFilter('overdue')">
+            <mat-icon>dangerous</mat-icon> Overdue
+            <span class="chip-badge">{{ getOverdueCustomersCount() }}</span>
+          </button>
+        </div>
+
+        <span class="filter-result">
+          Showing {{ filtered.length }} of {{ data.length }}
+        </span>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- ─── Loading State ────────────────────────────────────── -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="48"></mat-spinner>
+    <p>Loading customer due report...</p>
+  </div>
+
+  <!-- ─── Table Section ────────────────────────────────────── -->
+  <div *ngIf="!loading && data.length > 0" class="table-container">
+    <div class="table-header">
+      <h3>Customer Due Details</h3>
+      <div class="table-actions">
+        <button mat-button (click)="sortData('customerName')">
+          Sort by Name
+          <mat-icon>{{ sortBy === 'customerName' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'swap_vert' }}</mat-icon>
+        </button>
+        <button mat-button (click)="sortData('currentDue')">
+          Sort by Due
+          <mat-icon>{{ sortBy === 'currentDue' ? (sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'swap_vert' }}</mat-icon>
+        </button>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table mat-table [dataSource]="paginatedData" class="mat-elevation-z2">
+        
+        <!-- SL No -->
+        <ng-container matColumnDef="sl">
+          <th mat-header-cell *matHeaderCellDef> # </th>
+          <td mat-cell *matCellDef="let item; let i = index">
+            {{ (currentPage * pageSize) + i + 1 }}
+          </td>
+        </ng-container>
+
+        <!-- Customer Name -->
+        <ng-container matColumnDef="customerName">
+          <th mat-header-cell *matHeaderCellDef> Customer </th>
+          <td mat-cell *matCellDef="let item">
+            <div class="customer-info">
+              <span class="customer-name">{{ item.customerName }}</span>
+              <span class="customer-code" *ngIf="item.customerCode">#{{ item.customerCode }}</span>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Phone -->
+        <ng-container matColumnDef="phone">
+          <th mat-header-cell *matHeaderCellDef> Phone </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="phone">{{ item.phone || '-' }}</span>
+            <span class="email" *ngIf="item.email">{{ item.email }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Opening Due -->
+        <ng-container matColumnDef="openingDue">
+          <th mat-header-cell *matHeaderCellDef> Opening Due </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="opening-due">৳{{ item.openingDue | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Total Sale -->
+        <ng-container matColumnDef="totalSale">
+          <th mat-header-cell *matHeaderCellDef> Total Sale </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="total-sale">৳{{ item.totalSale | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Total Paid -->
+        <ng-container matColumnDef="totalPaid">
+          <th mat-header-cell *matHeaderCellDef> Total Paid </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="total-paid">৳{{ item.totalPaid | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Discount -->
+        <ng-container matColumnDef="discount">
+          <th mat-header-cell *matHeaderCellDef> Discount </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="discount">৳{{ item.discount || 0 | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Current Due -->
+        <ng-container matColumnDef="currentDue">
+          <th mat-header-cell *matHeaderCellDef> Current Due </th>
+          <td mat-cell *matCellDef="let item">
+            <div class="due-container">
+              <span class="due-amount" [style.color]="getDueColor(item.currentDue)">
+                ৳{{ item.currentDue | number:'1.2-2' }}
+              </span>
+              <span class="due-badge" *ngIf="item.currentDue > 0">
+                {{ getCustomerCategory(item.currentDue) }}
+              </span>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Status -->
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef> Status </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="status-badge" [class]="getDueStatus(item.currentDue).class">
+              <mat-icon>{{ getDueStatus(item.currentDue).icon }}</mat-icon>
+              {{ getDueStatus(item.currentDue).label }}
+            </span>
+          </td>
+        </ng-container>
+
+        <!-- Actions -->
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef> Actions </th>
+          <td mat-cell *matCellDef="let item">
+            <button mat-icon-button [matMenuTriggerFor]="menu" class="action-btn" matTooltip="More actions">
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #menu="matMenu">
+              <!-- View Details -->
+              <button mat-menu-item (click)="viewCustomerDetails(item)">
+                <mat-icon>visibility</mat-icon> View Details
+                <span class="menu-shortcut">Ctrl+V</span>
+              </button>
+              
+              <mat-divider></mat-divider>
+              
+              <!-- Send Reminder -->
+              <button mat-menu-item (click)="sendReminder(item)" [disabled]="item.currentDue <= 0">
+                <mat-icon>notifications</mat-icon> Send Reminder
+                <span class="menu-badge" *ngIf="item.currentDue > 0">৳{{ item.currentDue | number:'1.0-0' }}</span>
+              </button>
+              
+              <!-- Payment History -->
+              <button mat-menu-item (click)="viewPaymentHistory(item)">
+                <mat-icon>history</mat-icon> Payment History
+              </button>
+              
+              <!-- All Transactions -->
+              <button mat-menu-item (click)="viewAllTransactions(item)">
+                <mat-icon>receipt</mat-icon> All Transactions
+              </button>
+              
+              <mat-divider></mat-divider>
+              
+              <!-- Print Report -->
+              <button mat-menu-item (click)="printCustomerReport(item)">
+                <mat-icon>print</mat-icon> Print Report
+              </button>
+              
+              <mat-divider></mat-divider>
+              
+              <!-- Go to Dashboard -->
+              <button mat-menu-item (click)="goToDashboard()">
+                <mat-icon>dashboard</mat-icon> Go to Dashboard
+                <span class="menu-shortcut">⌘D</span>
+              </button>
+              
+              <!-- Go to Sales Report -->
+              <button mat-menu-item (click)="goToSalesReport()">
+                <mat-icon>bar_chart</mat-icon> View Sales Report
+              </button>
+            </mat-menu>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <mat-paginator
+      [length]="filtered.length"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPageChange($event)"
+      showFirstLastButtons>
+    </mat-paginator>
+
+    <!-- Empty State for filtered data -->
+    <div *ngIf="filtered.length === 0" class="empty-state">
+      <mat-icon>people</mat-icon>
+      <h3>No Customers Found</h3>
+      <p>Try adjusting your search or filter criteria</p>
+      <button mat-raised-button (click)="search = ''; dueFilter = 'all'; applyFilters()">
+        <mat-icon>clear</mat-icon> Clear Filters
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Empty State ──────────────────────────────────────── -->
+  <div *ngIf="!loading && data.length === 0" class="empty-state full">
+    <mat-icon>people</mat-icon>
+    <h3>No Customer Data Available</h3>
+    <p>There are no customers with due records to display.</p>
+    <button mat-raised-button color="primary" (click)="loadReport()">
+      <mat-icon>refresh</mat-icon> Refresh
+    </button>
+  </div>
+
+</div>

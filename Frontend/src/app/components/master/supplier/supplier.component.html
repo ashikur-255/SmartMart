@@ -1,0 +1,225 @@
+<div class="page-wrapper">
+
+  <!-- ─── Header ──────────────────────────────────────────── -->
+  <div class="page-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <mat-icon>local_shipping</mat-icon>
+      </div>
+      <div>
+        <h2>Supplier List</h2>
+        <p class="header-subtitle">Manage your suppliers and track dues</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="count-badge">{{ totalSuppliers }} Suppliers</span>
+      <button mat-stroked-button class="btn-pdf" (click)="exportPDF()" matTooltip="Export as PDF">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-stroked-button class="btn-excel" (click)="exportExcel()" matTooltip="Export as Excel">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-primary" (click)="openNew()">
+        <mat-icon>add</mat-icon> New Supplier
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Stats Grid ──────────────────────────────────────── -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon total">
+        <mat-icon>local_shipping</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Total Suppliers</span>
+        <span class="stat-value">{{ totalSuppliers }}</span>
+      </div>
+    </div>
+    <div class="stat-card warning" *ngIf="totalDue > 0">
+      <div class="stat-icon due">
+        <mat-icon>warning</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Total Due</span>
+        <span class="stat-value">৳{{ totalDue | number:'1.0-0' }}</span>
+      </div>
+    </div>
+    <div class="stat-card" *ngIf="suppliersWithDue > 0">
+      <div class="stat-icon pending">
+        <mat-icon>pending</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Suppliers with Due</span>
+        <span class="stat-value">{{ suppliersWithDue }}</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon opening">
+        <mat-icon>account_balance_wallet</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Opening Due</span>
+        <span class="stat-value">৳{{ totalOpeningDue | number:'1.0-0' }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Filter Bar ───────────────────────────────────────── -->
+  <div class="filter-bar">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="filter-search">
+        <mat-label>🔍 Search</mat-label>
+        <input matInput [(ngModel)]="search" (input)="applyFilter()"
+               placeholder="Search by name, phone or email">
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
+      <button mat-stroked-button class="reset-btn" (click)="resetFilters()">
+        <mat-icon>refresh</mat-icon> Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Loading ──────────────────────────────────────────── -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="40"></mat-spinner>
+    <p>Loading suppliers...</p>
+  </div>
+
+  <!-- ─── Table ────────────────────────────────────────────── -->
+  <div class="table-wrap" *ngIf="!loading && filtered.length > 0">
+    <table mat-table [dataSource]="filtered" class="modern-table">
+
+      <!-- Name -->
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Supplier</th>
+        <td mat-cell *matCellDef="let s">
+          <span class="supplier-name">{{ s.supplierName }}</span>
+          <span class="supplier-address" *ngIf="s.address">{{ s.address }}</span>
+        </td>
+      </ng-container>
+
+      <!-- Phone -->
+      <ng-container matColumnDef="phone">
+        <th mat-header-cell *matHeaderCellDef>Contact</th>
+        <td mat-cell *matCellDef="let s">
+          <span class="contact-phone" *ngIf="s.phone">📞 {{ s.phone }}</span>
+          <span class="contact-email" *ngIf="s.email">✉️ {{ s.email }}</span>
+          <span class="no-contact" *ngIf="!s.phone && !s.email">—</span>
+        </td>
+      </ng-container>
+
+      <!-- Opening Due -->
+      <ng-container matColumnDef="opening">
+        <th mat-header-cell *matHeaderCellDef>Opening Due</th>
+        <td mat-cell *matCellDef="let s">
+          <span class="opening-amount">৳{{ s.openingDue || 0 | number:'1.0-0' }}</span>
+        </td>
+      </ng-container>
+
+      <!-- Current Due -->
+      <ng-container matColumnDef="due">
+        <th mat-header-cell *matHeaderCellDef>Current Due</th>
+        <td mat-cell *matCellDef="let s">
+          <span class="due-amount" [class.has-due]="s.currentDue > 0">
+            ৳{{ s.currentDue || 0 | number:'1.0-0' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <!-- Actions -->
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef>Actions</th>
+        <td mat-cell *matCellDef="let s">
+          <button mat-icon-button class="btn-edit" (click)="openEdit(s)" matTooltip="Edit Supplier">
+            <mat-icon>edit</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+      <tr mat-row *matRowDef="let r; columns: displayedColumns" class="table-row"
+          [class.has-due-row]="r.currentDue > 0"></tr>
+
+    </table>
+  </div>
+
+  <!-- ─── Empty State ──────────────────────────────────────── -->
+  <div class="empty-state" *ngIf="!loading && filtered.length === 0">
+    <div class="empty-icon">
+      <mat-icon>local_shipping</mat-icon>
+    </div>
+    <p>No suppliers found</p>
+    <span *ngIf="suppliers.length > 0">Try adjusting your search</span>
+    <span *ngIf="suppliers.length === 0">Start adding suppliers to your system</span>
+    <button mat-raised-button class="btn-primary" (click)="openNew()" *ngIf="suppliers.length === 0">
+      <mat-icon>add</mat-icon> Add First Supplier
+    </button>
+  </div>
+
+  <!-- ─── Form Overlay ──────────────────────────────────────── -->
+  <div class="form-overlay" *ngIf="showForm">
+    <div class="form-card">
+      <div class="form-header">
+        <span class="form-title">{{ editId ? '✏️ Edit Supplier' : '➕ New Supplier' }}</span>
+        <button mat-icon-button class="btn-close-form" (click)="cancel()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <mat-divider></mat-divider>
+
+      <form [formGroup]="form">
+        <!-- Supplier Name -->
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Supplier Name *</mat-label>
+          <input matInput formControlName="supplierName" placeholder="e.g. ABC Traders">
+          <mat-error *ngIf="form.get('supplierName')?.hasError('required')">Required</mat-error>
+        </mat-form-field>
+
+        <!-- Phone + Email -->
+        <div class="form-row">
+          <mat-form-field appearance="outline">
+            <mat-label>Phone</mat-label>
+            <input matInput formControlName="phone" placeholder="+880 1234-567890">
+            <mat-icon matPrefix>phone</mat-icon>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Email</mat-label>
+            <input matInput formControlName="email" type="email" placeholder="supplier@email.com">
+            <mat-icon matPrefix>email</mat-icon>
+          </mat-form-field>
+        </div>
+
+        <!-- Address + Opening Due -->
+        <div class="form-row">
+          <mat-form-field appearance="outline">
+            <mat-label>Address</mat-label>
+            <input matInput formControlName="address" placeholder="House #123, Road #45, Dhaka">
+            <mat-icon matPrefix>location_on</mat-icon>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" *ngIf="!editId">
+            <mat-label>Opening Due</mat-label>
+            <input matInput type="number" formControlName="openingDue" min="0" step="0.01">
+            <span matPrefix>৳&nbsp;</span>
+            <mat-hint>Initial due amount (if any)</mat-hint>
+          </mat-form-field>
+        </div>
+      </form>
+
+      <div class="form-actions">
+        <button mat-stroked-button class="btn-cancel" (click)="cancel()" [disabled]="saving">
+          Cancel
+        </button>
+        <button mat-raised-button class="btn-save" (click)="save()" [disabled]="saving || form.invalid">
+          <mat-spinner *ngIf="saving" diameter="18" class="btn-spinner"></mat-spinner>
+          <mat-icon *ngIf="!saving">save</mat-icon>
+          {{ saving ? 'Saving...' : 'Save Supplier' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

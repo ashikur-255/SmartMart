@@ -1,0 +1,207 @@
+<!-- src/app/components/sales/return/sale-return-list.component.html -->
+
+<div class="return-list-container">
+  
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <h1>
+        <mat-icon>assignment_return</mat-icon>
+        Sale Returns
+      </h1>
+      <span class="count">{{ totalCount }} returns</span>
+    </div>
+    <div class="header-right">
+      <button mat-raised-button color="primary" (click)="refresh()" [disabled]="isLoading">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="stats-grid">
+    <div class="stat-card total">
+      <div class="stat-icon"><mat-icon>receipt_long</mat-icon></div>
+      <div class="stat-info">
+        <div class="stat-value">{{ totalCount }}</div>
+        <div class="stat-label">Total Returns</div>
+      </div>
+    </div>
+    <div class="stat-card pending">
+      <div class="stat-icon"><mat-icon>schedule</mat-icon></div>
+      <div class="stat-info">
+        <div class="stat-value">{{ pendingCount }}</div>
+        <div class="stat-label">Pending</div>
+      </div>
+    </div>
+    <div class="stat-card approved">
+      <div class="stat-icon"><mat-icon>check_circle</mat-icon></div>
+      <div class="stat-info">
+        <div class="stat-value">{{ approvedCount }}</div>
+        <div class="stat-label">Approved</div>
+      </div>
+    </div>
+    <div class="stat-card completed">
+      <div class="stat-icon"><mat-icon>verified</mat-icon></div>
+      <div class="stat-info">
+        <div class="stat-value">{{ completedCount }}</div>
+        <div class="stat-label">Completed</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter -->
+  <div class="filter-bar">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>Search Returns</mat-label>
+        <input matInput (keyup)="applyFilter($event)" placeholder="Search by return #, invoice, or customer" />
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="status-filter">
+        <mat-label>Filter by Status</mat-label>
+        <mat-select [(ngModel)]="selectedStatus" (selectionChange)="applyStatusFilter()">
+          <mat-option *ngFor="let option of statusOptions" [value]="option.value">
+            {{ option.label }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="table-container">
+      <mat-table [dataSource]="dataSource" matSort>
+        
+        <!-- Return Number -->
+        <ng-container matColumnDef="returnNumber">
+          <mat-header-cell *matHeaderCellDef mat-sort-header>Return #</mat-header-cell>
+          <mat-cell *matCellDef="let r" (click)="viewDetails(r.saleReturnId)" class="clickable">
+            <span class="return-number">{{ r.returnNumber }}</span>
+          </mat-cell>
+        </ng-container>
+
+        <!-- Return Date -->
+        <ng-container matColumnDef="returnDate">
+          <mat-header-cell *matHeaderCellDef mat-sort-header>Date</mat-header-cell>
+          <mat-cell *matCellDef="let r">{{ r.returnDate | date:'dd MMM yyyy, hh:mm a' }}</mat-cell>
+        </ng-container>
+
+        <!-- Customer -->
+        <ng-container matColumnDef="customerName">
+          <mat-header-cell *matHeaderCellDef mat-sort-header>Customer</mat-header-cell>
+          <mat-cell *matCellDef="let r">{{ r.customerName || 'Walk-in' }}</mat-cell>
+        </ng-container>
+
+        <!-- Return Type -->
+        <ng-container matColumnDef="returnType">
+          <mat-header-cell *matHeaderCellDef>Type</mat-header-cell>
+          <mat-cell *matCellDef="let r">
+            <mat-chip [color]="r.returnType === 1 ? 'primary' : 'accent'" selected size="small">
+              {{ returnTypeLabel(r.returnType) }}
+            </mat-chip>
+          </mat-cell>
+        </ng-container>
+
+        <!-- Total Amount -->
+        <ng-container matColumnDef="totalReturnAmount">
+          <mat-header-cell *matHeaderCellDef mat-sort-header>Amount</mat-header-cell>
+          <mat-cell *matCellDef="let r" class="amount-cell">
+            ৳{{ r.totalReturnAmount | number:'1.0-2' }}
+          </mat-cell>
+        </ng-container>
+
+        <!-- Status -->
+        <ng-container matColumnDef="status">
+          <mat-header-cell *matHeaderCellDef mat-sort-header>Status</mat-header-cell>
+          <mat-cell *matCellDef="let r">
+            <mat-chip [color]="statusColor(r.status)" selected size="small">
+              {{ statusLabel(r.status) }}
+            </mat-chip>
+          </mat-cell>
+        </ng-container>
+
+        <!-- Refund Status -->
+        <ng-container matColumnDef="refundStatus">
+          <mat-header-cell *matHeaderCellDef>Refund</mat-header-cell>
+          <mat-cell *matCellDef="let r">
+            <mat-chip *ngIf="r.isRefundProcessed" color="primary" selected size="small">
+              <mat-icon>check_circle</mat-icon> Processed
+            </mat-chip>
+            <mat-chip *ngIf="!r.isRefundProcessed && r.status === 2" color="warn" selected size="small">
+              <mat-icon>pending</mat-icon> Pending
+            </mat-chip>
+            <span *ngIf="!r.isRefundProcessed && r.status !== 2" class="na-text">N/A</span>
+          </mat-cell>
+        </ng-container>
+
+        <!-- Actions -->
+        <ng-container matColumnDef="actions">
+          <mat-header-cell *matHeaderCellDef>Actions</mat-header-cell>
+          <mat-cell *matCellDef="let r">
+            <!-- View Details -->
+            <button mat-icon-button matTooltip="View Details" (click)="viewDetails(r.saleReturnId)">
+              <mat-icon>visibility</mat-icon>
+            </button>
+
+            <!-- ✅ Approve Button (Admin only, for pending returns) -->
+            <button mat-icon-button 
+                    *ngIf="isAdmin && r.status === 1"
+                    matTooltip="Approve Return" 
+                    (click)="approveReturn(r)"
+                    color="primary">
+              <mat-icon>check_circle</mat-icon>
+            </button>
+
+            <!-- ✅ Refund Button (Admin only, for approved returns) -->
+            <button mat-icon-button 
+                    *ngIf="isAdmin && isRefundable(r.status, r.isRefundProcessed)"
+                    matTooltip="Process Refund" 
+                    (click)="openRefundModal(r)"
+                    color="accent">
+              <mat-icon>payments</mat-icon>
+            </button>
+            
+            <!-- Create Return Button -->
+            <button mat-icon-button 
+                    matTooltip="Create Return" 
+                    (click)="openReturnModal(r.saleId, r.invoiceNo)" 
+                    color="warn">
+              <mat-icon>assignment_return</mat-icon>
+            </button>
+          </mat-cell>
+        </ng-container>
+
+        <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
+        <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
+
+        <!-- Empty State -->
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell" [attr.colspan]="displayedColumns.length">
+            <div class="empty-state">
+              <mat-icon>assignment_return</mat-icon>
+              <h3>No Returns Found</h3>
+              <p>No sale returns have been recorded yet.</p>
+            </div>
+          </td>
+        </tr>
+
+      </mat-table>
+
+      <!-- Loading -->
+      <div class="loading-overlay" *ngIf="isLoading">
+        <mat-spinner diameter="40"></mat-spinner>
+      </div>
+    </div>
+
+    <!-- Paginator -->
+    <mat-paginator 
+      [pageSizeOptions]="[5, 10, 25, 50]"
+      [pageSize]="pageSize"
+      [length]="totalCount"
+      showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</div>

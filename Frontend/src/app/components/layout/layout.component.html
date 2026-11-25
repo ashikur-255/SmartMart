@@ -1,0 +1,152 @@
+<!-- src/app/layout/layout.component.html -->
+
+<mat-sidenav-container class="sidenav-container" [class.dark-mode]="darkMode">
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!--  SIDEBAR                                    -->
+  <!-- ═══════════════════════════════════════════ -->
+  <mat-sidenav #sidenav
+               [opened]="sidebarOpen"
+               [mode]="isMobile ? 'over' : 'side'"
+               [autoFocus]="false"
+               class="sidenav"
+               [class.dark-mode]="darkMode"
+               (closedStart)="sidebarOpen = false">
+
+    <!-- Logo -->
+    <div class="sidebar-logo" [class.dark-mode]="darkMode">
+      <span class="logo-icon">🛒</span>
+      <span class="logo-text" *ngIf="sidebarOpen">SmartMart</span>
+    </div>
+
+    <mat-divider [class.dark-mode]="darkMode"></mat-divider>
+
+    <!-- Navigation -->
+    <nav class="nav-list">
+      <ng-container *ngFor="let item of navItems">
+        <ng-container *ngIf="canShow(item)">
+
+          <!-- Single Item -->
+          <div *ngIf="!item.children"
+               class="nav-item"
+               [class.active]="isActive(item.route)"
+               [class.dark-mode]="darkMode"
+               (click)="navigate(item.route!)"
+               matTooltip="{{ sidebarOpen ? '' : item.label }}"
+               [matTooltipPosition]="'right'">
+            <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
+            <span class="nav-label" *ngIf="sidebarOpen">{{ item.label }}</span>
+          </div>
+
+          <!-- Group Item -->
+          <div *ngIf="item.children">
+            <div class="nav-item nav-group"
+                 [class.group-active]="item.expanded || isGroupActive(item)"
+                 [class.dark-mode]="darkMode"
+                 (click)="toggleExpand(item)">
+              <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
+              <span class="nav-label" *ngIf="sidebarOpen">{{ item.label }}</span>
+              <mat-icon class="expand-icon" *ngIf="sidebarOpen">
+                {{ item.expanded ? 'expand_less' : 'expand_more' }}
+              </mat-icon>
+            </div>
+
+            <!-- Children -->
+            <div class="nav-children" *ngIf="item.expanded && sidebarOpen" [class.dark-mode]="darkMode">
+              <div *ngFor="let child of item.children"
+                   class="nav-child"
+                   [class.active]="isActive(child.route)"
+                   [class.dark-mode]="darkMode"
+                   (click)="navigate(child.route!)">
+                <mat-icon class="child-icon">{{ child.icon }}</mat-icon>
+                <span>{{ child.label }}</span>
+              </div>
+            </div>
+          </div>
+
+        </ng-container>
+      </ng-container>
+    </nav>
+
+    <!-- Sidebar Footer -->
+    <div class="sidebar-footer" *ngIf="sidebarOpen" [class.dark-mode]="darkMode">
+      <mat-divider [class.dark-mode]="darkMode"></mat-divider>
+      <div class="footer-version">v2.1.0</div>
+    </div>
+
+  </mat-sidenav>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!--  MAIN CONTENT                               -->
+  <!-- ═══════════════════════════════════════════ -->
+  <mat-sidenav-content class="main-content" [class.dark-mode]="darkMode">
+
+    <!-- ─── NAVBAR ────────────────────────────────────────────── -->
+    <mat-toolbar class="navbar" [class.dark-mode]="darkMode">
+
+      <div class="navbar-left">
+        <button mat-icon-button (click)="toggleSidebar()" matTooltip="Toggle Menu">
+          <mat-icon>{{ sidebarOpen ? 'menu_open' : 'menu' }}</mat-icon>
+        </button>
+        <span class="navbar-brand" [class.dark-mode]="darkMode">SmartMart POS</span>
+      </div>
+
+      <div class="navbar-right">
+
+        <!-- ✅ Dark Mode Toggle -->
+        <div class="dark-mode-toggle">
+          <mat-slide-toggle 
+            [checked]="darkMode" 
+            (change)="toggleDarkMode()"
+            color="primary"
+            matTooltip="Toggle Dark Mode">
+            <mat-icon class="toggle-icon">{{ darkMode ? 'dark_mode' : 'light_mode' }}</mat-icon>
+          </mat-slide-toggle>
+        </div>
+
+        <!-- Quick POS Button -->
+        <button mat-raised-button color="primary" class="pos-quick-btn" (click)="navigate('/pos')">
+          <mat-icon>point_of_sale</mat-icon>
+          <span>POS</span>
+        </button>
+
+        <!-- User Menu -->
+        <button mat-button [matMenuTriggerFor]="userMenu" class="user-btn" [class.dark-mode]="darkMode">
+          <div class="user-avatar">{{ getInitial() }}</div>
+          <span class="user-name" [class.dark-mode]="darkMode">{{ fullName }}</span>
+          <mat-icon>arrow_drop_down</mat-icon>
+        </button>
+
+        <mat-menu #userMenu="matMenu" class="user-menu">
+          <div class="user-menu-header">
+            <strong>{{ fullName }}</strong>
+            <br>
+            <small class="role-badge">{{ isAdmin ? '👑 Admin' : '💼 Cashier' }}</small>
+          </div>
+          <mat-divider></mat-divider>
+          <button mat-menu-item (click)="navigate('/profile')">
+            <mat-icon>account_circle</mat-icon>
+            <span>Profile</span>
+          </button>
+          <button mat-menu-item (click)="navigate('/settings')">
+            <mat-icon>settings</mat-icon>
+            <span>Settings</span>
+          </button>
+          <mat-divider></mat-divider>
+          <button mat-menu-item (click)="logout()" class="logout-menu-item">
+            <mat-icon>logout</mat-icon>
+            <span>Logout</span>
+          </button>
+        </mat-menu>
+
+      </div>
+    </mat-toolbar>
+
+    <!-- PAGE CONTENT -->
+    <div class="page-content" [class.dark-mode]="darkMode">
+      <router-outlet></router-outlet>
+    </div>
+
+  </mat-sidenav-content>
+
+</mat-sidenav-container>

@@ -1,0 +1,298 @@
+<!-- src/app/components/reports/purchase/purchase-report.component.html -->
+
+<div class="purchase-report-container">
+
+  <!-- ─── Header ──────────────────────────────────────────── -->
+  <div class="report-header">
+    <div class="header-left">
+      <div class="header-icon-wrapper">
+        <mat-icon>shopping_cart</mat-icon>
+      </div>
+      <div>
+        <h1>🛒 Purchase Report</h1>
+        <p class="subtitle">Complete purchase analysis with supplier breakdown</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button mat-raised-button class="btn-pdf" (click)="exportPDF()" [disabled]="filteredItems.length === 0 || loading">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-raised-button class="btn-excel" (click)="exportExcel()" [disabled]="filteredItems.length === 0 || loading">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-csv" (click)="exportCSV()" [disabled]="filteredItems.length === 0 || loading">
+        <mat-icon>text_snippet</mat-icon> CSV
+      </button>
+      <button mat-raised-button class="btn-refresh" (click)="loadReport()" [disabled]="loading">
+        <mat-icon [class.spinning]="loading">refresh</mat-icon>
+        {{ loading ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Filter Section ────────────────────────────────────── -->
+  <mat-card class="filter-card">
+    <mat-card-content>
+      <div class="filter-section">
+        <mat-form-field appearance="outline" class="date-field">
+          <mat-label>From Date</mat-label>
+          <input matInput type="date" [(ngModel)]="fromDate">
+          <mat-icon matSuffix>calendar_today</mat-icon>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="date-field">
+          <mat-label>To Date</mat-label>
+          <input matInput type="date" [(ngModel)]="toDate">
+          <mat-icon matSuffix>calendar_today</mat-icon>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="search-field">
+          <mat-label>Search</mat-label>
+          <input matInput [(ngModel)]="search" (input)="applyFilter()" placeholder="Search by PO, Supplier, Status...">
+          <mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+        <button mat-raised-button class="btn-load" (click)="loadReport()" [disabled]="loading">
+          <mat-icon>search</mat-icon> Load Report
+        </button>
+      </div>
+      <div class="filter-info" *ngIf="data">
+        <span class="filter-count">Showing {{ filteredItems.length }} of {{ data.items ? data.items.length : 0 }} records</span>
+        <button mat-button *ngIf="search" (click)="search = ''; applyFilter()">
+          <mat-icon>close</mat-icon> Clear
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- ─── Loading State ────────────────────────────────────── -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="48"></mat-spinner>
+    <p>Loading purchase report...</p>
+  </div>
+
+  <!-- ─── Summary Cards ────────────────────────────────────── -->
+  <div *ngIf="data && !loading" class="summary-cards">
+    <div class="summary-card total">
+      <div class="card-icon"><mat-icon>receipt_long</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">{{ totalPurchases }}</span>
+        <span class="card-label">Total Purchases</span>
+      </div>
+    </div>
+    <div class="summary-card amount">
+      <div class="card-icon"><mat-icon>payments</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ totalAmount | number:'1.0-0' }}</span>
+        <span class="card-label">Total Amount</span>
+      </div>
+    </div>
+    <div class="summary-card paid">
+      <div class="card-icon"><mat-icon>check_circle</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ totalPaid | number:'1.0-0' }}</span>
+        <span class="card-label">Total Paid</span>
+      </div>
+    </div>
+    <div class="summary-card due">
+      <div class="card-icon"><mat-icon>warning</mat-icon></div>
+      <div class="card-content">
+        <span class="card-value">৳{{ totalDue | number:'1.0-0' }}</span>
+        <span class="card-label">Total Due</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Supplier Wise Summary ────────────────────────────── -->
+  <div *ngIf="data && data.supplierSummary && data.supplierSummary.length > 0 && !loading" class="supplier-summary">
+    <mat-card class="supplier-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>business</mat-icon>
+          Supplier Wise Purchase Summary
+        </mat-card-title>
+        <mat-card-subtitle>{{ supplierCount }} suppliers · Total: ৳{{ totalAmount | number:'1.0-0' }}</mat-card-subtitle>
+      </mat-card-header>
+      <mat-divider></mat-divider>
+      <mat-card-content>
+        <div class="supplier-grid">
+          <div class="supplier-item" *ngFor="let supplier of data.supplierSummary">
+            <div class="supplier-info">
+              <span class="supplier-name">{{ supplier.supplierName }}</span>
+              <span class="supplier-contact" *ngIf="supplier.phone">📞 {{ supplier.phone }}</span>
+              <span class="supplier-contact" *ngIf="supplier.email">✉️ {{ supplier.email }}</span>
+            </div>
+            <div class="supplier-stats">
+              <span class="supplier-amount">৳{{ supplier.totalAmount | number:'1.0-0' }}</span>
+              <span class="supplier-count">{{ supplier.totalPurchases }} purchases</span>
+              <span class="supplier-due" [class.due-high]="supplier.totalDue > 0">
+                Due: ৳{{ supplier.totalDue | number:'1.0-0' }}
+              </span>
+              <div class="supplier-bar">
+                <div class="supplier-fill" [style.width]="(supplier.percentage || 0) + '%'"></div>
+              </div>
+              <span class="supplier-percent">{{ supplier.percentage || 0 }}%</span>
+            </div>
+          </div>
+        </div>
+        <div class="supplier-summary-footer">
+          <span class="avg-purchase">Avg Purchase: ৳{{ avgPurchaseAmount | number:'1.0-0' }}</span>
+          <span class="payment-rate">Payment Rate: {{ paymentRate | number:'1.0-0' }}%</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- ─── Table ────────────────────────────────────────────── -->
+  <div *ngIf="data && data.items && !loading" class="table-container">
+    <div class="table-toolbar">
+      <span class="toolbar-title">📋 Purchase Records</span>
+      <span class="toolbar-badge">{{ filteredItems.length }} items</span>
+    </div>
+
+    <div class="table-wrapper">
+      <table mat-table [dataSource]="filteredItems" class="modern-table">
+
+        <!-- Purchase No -->
+        <ng-container matColumnDef="purchaseNo">
+          <th mat-header-cell *matHeaderCellDef> Purchase No </th>
+          <td mat-cell *matCellDef="let item" (click)="toggleRow(item.purchaseId)">
+            <div class="purchase-cell">
+              <span class="purchase-no">{{ item.purchaseNo }}</span>
+              <button mat-icon-button class="expand-btn" matTooltip="View products">
+                <mat-icon>{{ isRowExpanded(item.purchaseId) ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Supplier -->
+        <ng-container matColumnDef="supplierName">
+          <th mat-header-cell *matHeaderCellDef> Supplier </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="supplier-name">{{ item.supplierName }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Date -->
+        <ng-container matColumnDef="purchaseDate">
+          <th mat-header-cell *matHeaderCellDef> Date </th>
+          <td mat-cell *matCellDef="let item">
+            {{ item.purchaseDate | date:'dd MMM yyyy' }}
+          </td>
+        </ng-container>
+
+        <!-- Total -->
+        <ng-container matColumnDef="grandTotal">
+          <th mat-header-cell *matHeaderCellDef> Total </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="amount-total">৳{{ item.grandTotal | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Paid -->
+        <ng-container matColumnDef="paidAmount">
+          <th mat-header-cell *matHeaderCellDef> Paid </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="amount-paid">৳{{ item.paidAmount | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Due -->
+        <ng-container matColumnDef="dueAmount">
+          <th mat-header-cell *matHeaderCellDef> Due </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="amount-due" [class.due-high]="item.dueAmount > 0">৳{{ item.dueAmount | number:'1.2-2' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Status -->
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef> Status </th>
+          <td mat-cell *matCellDef="let item">
+            <span class="status-badge" [class]="getStatusBadge(item.status)">
+              <mat-icon>{{ getStatusIcon(item.status) }}</mat-icon>
+              {{ item.status }}
+            </span>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="table-row"></tr>
+
+      </table>
+    </div>
+
+    <!-- ─── Expanded Row - Product Details ──────────────────── -->
+    <div *ngFor="let item of filteredItems">
+      <div *ngIf="isRowExpanded(item.purchaseId)" class="detail-panel">
+        <div class="detail-header">
+          <h4>📦 Products in {{ item.purchaseNo }}</h4>
+          <div class="detail-summary">
+            <span>Total Items: {{ (item.items && item.items.length) || 0 }}</span>
+            <span>Total: ৳{{ item.grandTotal | number:'1.2-2' }}</span>
+          </div>
+        </div>
+        <div class="product-table-wrapper">
+          <table class="product-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Brand</th>
+                <th>Qty</th>
+                <th>Unit Cost</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let product of item.items || []; let i = index; trackBy: trackByProductId">
+                <td>{{ i + 1 }}</td>
+                <td>
+                  <span class="product-name">{{ product.productName }}</span>
+                  <span class="product-code" *ngIf="product.productCode">({{ product.productCode }})</span>
+                </td>
+                <td>{{ product.categoryName || '-' }}</td>
+                <td>{{ product.brandName || '-' }}</td>
+                <td>{{ product.quantity }} {{ product.uomName || 'pcs' }}</td>
+                <td>৳{{ product.unitCost | number:'1.2-2' }}</td>
+                <td>৳{{ product.totalCost | number:'1.2-2' }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="6" class="text-right"><strong>Grand Total</strong></td>
+                <td><strong>৳{{ item.grandTotal | number:'1.2-2' }}</strong></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="detail-footer">
+          <div class="detail-left">
+            <span class="detail-supplier">🏢 {{ item.supplierName }}</span>
+            <span class="detail-phone" *ngIf="item.supplierPhone">📞 {{ item.supplierPhone }}</span>
+          </div>
+          <div class="detail-right">
+            <span class="detail-payment" *ngIf="item.paymentMethod">💳 {{ item.paymentMethod }}</span>
+            <span class="detail-date" *ngIf="item.paymentDate">📅 {{ item.paymentDate | date:'dd MMM yyyy' }}</span>
+            <span class="detail-ref" *ngIf="item.transactionRef">🔑 {{ item.transactionRef }}</span>
+          </div>
+        </div>
+        <div class="detail-note" *ngIf="item.notes">
+          📝 {{ item.notes }}
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Empty State ──────────────────────────────────────── -->
+    <div *ngIf="filteredItems.length === 0" class="empty-state">
+      <div class="empty-icon">
+        <mat-icon>shopping_cart</mat-icon>
+      </div>
+      <h3>No Purchase Records Found</h3>
+      <p>Try adjusting your date range or search criteria</p>
+      <button mat-raised-button (click)="search = ''; fromDate = ''; toDate = ''; loadReport()">
+        <mat-icon>restart_alt</mat-icon> Reset Filters
+      </button>
+    </div>
+  </div>
+
+</div>

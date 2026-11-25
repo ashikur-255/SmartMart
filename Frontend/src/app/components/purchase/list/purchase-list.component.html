@@ -1,0 +1,282 @@
+<div class="page-wrapper">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <h2 class="page-title">
+        <span class="title-icon">📦</span>
+        Purchase List
+      </h2>
+      <span class="purchase-count" *ngIf="allPurchases.length > 0">
+        {{ allPurchases.length }} purchases
+      </span>
+    </div>
+    <button mat-raised-button class="new-purchase-btn" (click)="newPurchase()">
+      <mat-icon>add_circle</mat-icon>
+      New Purchase
+    </button>
+  </div>
+
+  <!-- Summary Stats -->
+  <div class="stats-grid">
+    <div class="stat-card stat-total">
+      <div class="stat-icon">
+        <mat-icon>shopping_cart</mat-icon>
+      </div>
+      <div class="stat-content">
+        <span class="stat-label">Total Purchases</span>
+        <span class="stat-value">{{ totalPurchases }}</span>
+      </div>
+      <div class="stat-trend up">
+        <mat-icon>trending_up</mat-icon>
+        <span>+12%</span>
+      </div>
+    </div>
+
+    <div class="stat-card stat-paid">
+      <div class="stat-icon">
+        <mat-icon>payments</mat-icon>
+      </div>
+      <div class="stat-content">
+        <span class="stat-label">Total Paid</span>
+        <span class="stat-value paid">৳{{ totalPaid | number:'1.0-0' }}</span>
+      </div>
+      <div class="stat-trend up">
+        <mat-icon>trending_up</mat-icon>
+        <span>+8%</span>
+      </div>
+    </div>
+
+    <div class="stat-card stat-due" *ngIf="totalDue > 0">
+      <div class="stat-icon">
+        <mat-icon>warning</mat-icon>
+      </div>
+      <div class="stat-content">
+        <span class="stat-label">Total Due</span>
+        <span class="stat-value due">৳{{ totalDue | number:'1.0-0' }}</span>
+      </div>
+      <div class="stat-trend down">
+        <mat-icon>trending_down</mat-icon>
+        <span>-5%</span>
+      </div>
+    </div>
+
+    <div class="stat-card stat-pending" *ngIf="pendingCount > 0">
+      <div class="stat-icon">
+        <mat-icon>pending</mat-icon>
+      </div>
+      <div class="stat-content">
+        <span class="stat-label">Pending Orders</span>
+        <span class="stat-value pending">{{ pendingCount }}</span>
+      </div>
+      <div class="stat-trend neutral">
+        <mat-icon>remove</mat-icon>
+        <span>0%</span>
+      </div>
+    </div>
+
+    <div class="stat-card stat-received">
+      <div class="stat-icon">
+        <mat-icon>check_circle</mat-icon>
+      </div>
+      <div class="stat-content">
+        <span class="stat-label">Received</span>
+        <span class="stat-value received">{{ receivedCount }}</span>
+      </div>
+      <div class="stat-trend up">
+        <mat-icon>trending_up</mat-icon>
+        <span>+15%</span>
+      </div>
+    </div>
+
+    <div class="stat-card stat-suppliers">
+      <div class="stat-icon">
+        <mat-icon>business</mat-icon>
+      </div>
+      <div class="stat-content">
+        <span class="stat-label">Suppliers</span>
+        <span class="stat-value">{{ supplierCount }}</span>
+      </div>
+      <div class="stat-trend neutral">
+        <mat-icon>remove</mat-icon>
+        <span>0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <div class="filter-left">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>🔍 Search purchases</mat-label>
+        <input matInput [(ngModel)]="search" (input)="filterData()"
+               placeholder="Purchase # or supplier name...">
+        <mat-icon matSuffix *ngIf="search" (click)="search=''; filterData()" class="clear-icon">close</mat-icon>
+        <mat-icon matSuffix *ngIf="!search">search</mat-icon>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="status-filter">
+        <mat-label>📊 Status</mat-label>
+        <mat-select [(value)]="statusFilter" (selectionChange)="filterData()">
+          <mat-option value="all">📋 All Status</mat-option>
+          <mat-option value="pending">⏳ Pending</mat-option>
+          <mat-option value="received">✅ Received</mat-option>
+          <mat-option value="cancelled">❌ Cancelled</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="filter-right">
+      <span class="result-count" *ngIf="filtered.length > 0">
+        Showing {{ filtered.length }} of {{ allPurchases.length }} purchases
+      </span>
+      <button mat-stroked-button class="refresh-btn" (click)="load()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-container" *ngIf="loading">
+    <mat-spinner diameter="40"></mat-spinner>
+    <p>Loading purchases...</p>
+  </div>
+
+  <!-- Table -->
+  <div class="table-container" *ngIf="!loading">
+    <table mat-table [dataSource]="filtered" class="purchase-table">
+
+      <!-- Purchase No -->
+      <ng-container matColumnDef="purchaseNo">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="th-icon">🔖</span> Purchase #
+        </th>
+        <td mat-cell *matCellDef="let p">
+          <span class="purchase-id">
+            <span class="id-label">#</span>{{ p.purchaseNo }}
+          </span>
+        </td>
+      </ng-container>
+
+      <!-- Supplier -->
+      <ng-container matColumnDef="supplier">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="th-icon">🏢</span> Supplier
+        </th>
+        <td mat-cell *matCellDef="let p">
+          <div class="supplier-cell">
+            <span class="supplier-name">{{ p.supplierName }}</span>
+            <span class="supplier-id" *ngIf="p.supplierPhone">📞 {{ p.supplierPhone }}</span>
+          </div>
+        </td>
+      </ng-container>
+
+      <!-- Date -->
+      <ng-container matColumnDef="date">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="th-icon">📅</span> Date
+        </th>
+        <td mat-cell *matCellDef="let p">
+          <span class="date-cell">{{ p.purchaseDate | date:'dd/MM/yyyy' }}</span>
+        </td>
+      </ng-container>
+
+      <!-- Total -->
+      <ng-container matColumnDef="total">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="th-icon">💰</span> Total
+        </th>
+        <td mat-cell *matCellDef="let p">
+          <span class="total-amount">৳{{ p.grandTotal | number:'1.0-0' }}</span>
+        </td>
+      </ng-container>
+
+      <!-- Paid -->
+<ng-container matColumnDef="paid">
+  <th mat-header-cell *matHeaderCellDef>
+    <span class="th-icon">✅</span> Paid
+  </th>
+  <td mat-cell *matCellDef="let p">
+    <span class="paid-amount">
+      ৳{{ getPaidAmount(p) | number:'1.0-0' }}
+    </span>
+  </td>
+</ng-container>
+
+      <!-- Due -->
+      <ng-container matColumnDef="due">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="th-icon">⚠️</span> Due
+        </th>
+        <td mat-cell *matCellDef="let p">
+          <span class="due-amount" [class.has-due]="p.dueAmount > 0">
+            ৳{{ p.dueAmount | number:'1.0-0' }}
+          </span>
+          <span class="due-badge" *ngIf="p.dueAmount > 0">Due</span>
+        </td>
+      </ng-container>
+
+      <!-- Status -->
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="th-icon">📌</span> Status
+        </th>
+        <td mat-cell *matCellDef="let p">
+          <span class="status-badge"
+                [class.status-pending]="p.status === 1"
+                [class.status-received]="p.status === 2"
+                [class.status-cancelled]="p.status === 3">
+            <span class="status-dot"></span>
+            {{ p.status === 2 ? 'Received' : p.status === 1 ? 'Pending' : 'Cancelled' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <!-- Actions -->
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="th-icon">⚡</span> Actions
+        </th>
+        <td mat-cell *matCellDef="let p">
+          <div class="action-buttons">
+            <button mat-stroked-button
+                    class="pay-btn"
+                    *ngIf="p.dueAmount > 0 && p.status !== 3"
+                    (click)="payDue(p)">
+              <mat-icon>payments</mat-icon>
+              Pay Due
+            </button>
+            <span class="paid-label" *ngIf="p.dueAmount === 0 && p.status !== 3">
+              <mat-icon>check_circle</mat-icon> Paid
+            </span>
+            <span class="cancelled-label" *ngIf="p.status === 3">
+              <mat-icon>cancel</mat-icon> Cancelled
+            </span>
+          </div>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true" class="header-row"></tr>
+      <tr mat-row *matRowDef="let r; columns: displayedColumns"
+          class="data-row"
+          [class.row-pending]="r.status === 1"
+          [class.row-received]="r.status === 2"
+          [class.row-cancelled]="r.status === 3">
+      </tr>
+    </table>
+
+    <!-- No Data -->
+    <div class="no-data" *ngIf="filtered.length === 0">
+      <div class="no-data-icon">
+        <mat-icon>receipt_long</mat-icon>
+      </div>
+      <h3>No purchases found</h3>
+      <p>Try adjusting your filters or create a new purchase.</p>
+      <button mat-raised-button color="primary" (click)="newPurchase()">
+        <mat-icon>add</mat-icon> New Purchase
+      </button>
+    </div>
+  </div>
+
+</div>

@@ -1,0 +1,376 @@
+<!-- src/app/components/audit/audit-log.component.html -->
+
+<div class="audit-container">
+
+  <!-- ════════════════════════════════════════════════════════════
+       HEADER
+       ════════════════════════════════════════════════════════════ -->
+  <header class="page-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <mat-icon>history</mat-icon>
+      </div>
+      <div>
+        <h1>Audit Dashboard</h1>
+        <p class="header-subtitle">Complete activity history of your system</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="header-stats">
+        <span class="stat-item">
+          <span class="stat-label">Total</span>
+          <span class="stat-value">{{ summary?.totalActivities || 0 }}</span>
+        </span>
+        <span class="stat-divider">|</span>
+        <span class="stat-item">
+          <span class="stat-label">Today</span>
+          <span class="stat-value">{{ summary?.todayActivities || 0 }}</span>
+        </span>
+      </div>
+      <button mat-stroked-button class="btn-refresh" (click)="loadData(); loadEntityCounts();" [disabled]="loading">
+        <mat-icon [class.spinning]="loading">refresh</mat-icon>
+        {{ loading ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════════════════
+       ENTITY CARDS
+       ════════════════════════════════════════════════════════════ -->
+  <section class="entity-cards-section">
+    <div class="section-header">
+      <h2>📊 Quick Filters</h2>
+      <p>Click on any card to filter audit logs by entity type</p>
+    </div>
+    
+    <div class="entity-cards-grid">
+      <div class="entity-card" 
+           *ngFor="let card of entityCards"
+           (click)="filterByEntity(card.name)"
+           [class.active]="selectedEntityType === card.name">
+        <div class="card-icon-wrapper" [style.background]="card.color">
+          <mat-icon>{{ card.icon }}</mat-icon>
+        </div>
+        <div class="card-info">
+          <span class="card-name">{{ card.name }}</span>
+          <span class="card-count">{{ card.count }}</span>
+        </div>
+        <div class="card-hover-effect"></div>
+      </div>
+    </div>
+    
+    <!-- Active Entity Filter Badge -->
+    <div class="active-entity-filter" *ngIf="selectedEntityType">
+      <span class="filter-badge">
+        <mat-icon>filter_alt</mat-icon>
+        Showing: <strong>{{ selectedEntityType }}</strong>
+        <button mat-icon-button (click)="clearEntityFilter()" matTooltip="Clear filter">
+          <mat-icon>close</mat-icon>
+        </button>
+      </span>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SUMMARY CARDS
+       ════════════════════════════════════════════════════════════ -->
+  <section class="summary-section" *ngIf="summary">
+    <div class="summary-grid">
+      <div class="summary-card" *ngFor="let card of summaryCards">
+        <div class="card-icon" [style.background]="card.color + '15'">
+          <mat-icon [style.color]="card.color">{{ card.icon }}</mat-icon>
+        </div>
+        <div class="card-content">
+          <span class="card-value">{{ card.value | number }}</span>
+          <span class="card-label">{{ card.label }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       FILTERS
+       ════════════════════════════════════════════════════════════ -->
+  <section class="filter-section">
+    <div class="filter-grid">
+      
+      <!-- Entity Type -->
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>Entity Type</mat-label>
+        <mat-select [(value)]="filters.entityType" (selectionChange)="applyFilters()">
+          <mat-option [value]="undefined">All Types</mat-option>
+          <mat-option *ngFor="let type of entityTypes" [value]="type">
+            <mat-icon class="option-icon">{{ getEntityIcon(type) }}</mat-icon>
+            {{ getEntityTypeLabel(type) }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <!-- Action -->
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>Action</mat-label>
+        <mat-select [(value)]="filters.action" (selectionChange)="applyFilters()">
+          <mat-option [value]="undefined">All Actions</mat-option>
+          <mat-option *ngFor="let action of auditActions" [value]="action">
+            <span class="action-dot" [style.background]="getActionColor(action)"></span>
+            {{ getActionLabel(action) }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <!-- From Date -->
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>From Date</mat-label>
+        <input matInput 
+               type="date" 
+               [(ngModel)]="filters.fromDate" 
+               (change)="applyFilters()" 
+               [max]="filters.toDate || today">
+      </mat-form-field>
+
+      <!-- To Date -->
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>To Date</mat-label>
+        <input matInput 
+               type="date" 
+               [(ngModel)]="filters.toDate" 
+               (change)="applyFilters()" 
+               [min]="filters.fromDate">
+      </mat-form-field>
+
+      <!-- Search -->
+      <mat-form-field appearance="outline" class="filter-field search-field">
+        <mat-label>Search</mat-label>
+        <input matInput 
+               [(ngModel)]="filters.searchTerm" 
+               (keyup.enter)="applyFilters()" 
+               placeholder="Search by user, entity...">
+        <button mat-icon-button matSuffix 
+                *ngIf="filters.searchTerm" 
+                (click)="clearSearch()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </mat-form-field>
+
+      <!-- Reset Button -->
+      <button mat-stroked-button class="btn-reset" (click)="resetFilters()">
+        <mat-icon>restart_alt</mat-icon> Reset
+      </button>
+
+    </div>
+
+    <!-- Active Filters Chips -->
+    <div class="active-filters" *ngIf="hasActiveFilters()">
+      <span class="filter-label">Active Filters:</span>
+      <div class="chips-container">
+        <mat-chip *ngIf="filters.entityType" (removed)="removeFilter('entityType')">
+          <mat-icon class="chip-icon">{{ getEntityIcon(filters.entityType) }}</mat-icon>
+          {{ getEntityTypeLabel(filters.entityType) }}
+          <button matChipRemove><mat-icon>cancel</mat-icon></button>
+        </mat-chip>
+        <mat-chip *ngIf="filters.action" (removed)="removeFilter('action')">
+          <span class="action-dot small" [style.background]="getActionColor(filters.action)"></span>
+          {{ getActionLabel(filters.action) }}
+          <button matChipRemove><mat-icon>cancel</mat-icon></button>
+        </mat-chip>
+        <mat-chip *ngIf="filters.fromDate" (removed)="removeFilter('fromDate')">
+          <mat-icon>calendar_today</mat-icon>
+          From: {{ filters.fromDate | date:'mediumDate' }}
+          <button matChipRemove><mat-icon>cancel</mat-icon></button>
+        </mat-chip>
+        <mat-chip *ngIf="filters.toDate" (removed)="removeFilter('toDate')">
+          <mat-icon>calendar_today</mat-icon>
+          To: {{ filters.toDate | date:'mediumDate' }}
+          <button matChipRemove><mat-icon>cancel</mat-icon></button>
+        </mat-chip>
+        <mat-chip *ngIf="filters.searchTerm" (removed)="removeFilter('searchTerm')">
+          <mat-icon>search</mat-icon>
+          "{{ filters.searchTerm }}"
+          <button matChipRemove><mat-icon>cancel</mat-icon></button>
+        </mat-chip>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       LOADING STATE
+       ════════════════════════════════════════════════════════════ -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="48"></mat-spinner>
+    <p>Loading audit logs...</p>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════
+       EMPTY STATE
+       ════════════════════════════════════════════════════════════ -->
+  <div *ngIf="!loading && logs.length === 0" class="empty-state">
+    <div class="empty-icon">
+      <mat-icon>history</mat-icon>
+    </div>
+    <h3>No Audit Logs Found</h3>
+    <p>Try adjusting your filters or create some activities</p>
+    <button mat-raised-button color="primary" (click)="resetFilters()">
+      <mat-icon>restart_alt</mat-icon> Reset Filters
+    </button>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════
+       TABLE
+       ════════════════════════════════════════════════════════════ -->
+  <div *ngIf="!loading && logs.length > 0" class="table-container">
+    <div class="table-toolbar">
+      <div class="toolbar-left">
+        <span class="total-records">Total: <strong>{{ totalCount }}</strong> records</span>
+        <span class="selected-filter" *ngIf="selectedEntityType">
+          <mat-icon>filter_alt</mat-icon>
+          {{ selectedEntityType }}
+        </span>
+      </div>
+      <div class="toolbar-right">
+        <span class="records-info">
+          Showing {{ ((currentPage - 1) * pageSize) + 1 }} - {{ Math.min(currentPage * pageSize, totalCount) }}
+        </span>
+      </div>
+    </div>
+    
+    <div class="table-responsive">
+      <table mat-table [dataSource]="logs" class="audit-table">
+
+        <!-- Entity Column -->
+        <ng-container matColumnDef="entity">
+          <th mat-header-cell *matHeaderCellDef>Entity</th>
+          <td mat-cell *matCellDef="let log">
+            <div class="entity-cell">
+              <div class="entity-icon-wrapper" [style.background]="getEntityColor(log.entityType) + '20'">
+                <mat-icon class="entity-icon" [style.color]="getEntityColor(log.entityType)">
+                  {{ getEntityIcon(log.entityType) }}
+                </mat-icon>
+              </div>
+              <div>
+                <span class="entity-name">{{ getEntityDisplayName(log.entityType) }}</span>
+                <span class="entity-id" *ngIf="log.entityId">#{{ log.entityId }}</span>
+              </div>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Action Column -->
+        <ng-container matColumnDef="action">
+          <th mat-header-cell *matHeaderCellDef>Action</th>
+          <td mat-cell *matCellDef="let log">
+            <span class="action-badge" [style.background]="getActionColor(log.action)">
+              <mat-icon class="action-icon">{{ getActionIcon(log.action) }}</mat-icon>
+              {{ getActionLabel(log.action) }}
+            </span>
+          </td>
+        </ng-container>
+
+        <!-- User Column -->
+        <ng-container matColumnDef="user">
+          <th mat-header-cell *matHeaderCellDef>User</th>
+          <td mat-cell *matCellDef="let log">
+            <div class="user-cell">
+              <div class="user-avatar" [style.background]="getUserColor(log.performedBy)">
+                {{ getUserInitials(log.performedBy || 'System') }}
+              </div>
+              <span class="user-name">{{ log.performedBy || 'System' }}</span>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Changes Column -->
+        <ng-container matColumnDef="changes">
+          <th mat-header-cell *matHeaderCellDef>Changes</th>
+          <td mat-cell *matCellDef="let log">
+            <span class="changes-text" *ngIf="log.changedFields; else noChanges">
+              {{ log.changedFields }}
+            </span>
+            <ng-template #noChanges>
+              <span class="no-changes">—</span>
+            </ng-template>
+          </td>
+        </ng-container>
+
+        <!-- IP Address Column -->
+        <ng-container matColumnDef="ipAddress">
+          <th mat-header-cell *matHeaderCellDef>IP Address</th>
+          <td mat-cell *matCellDef="let log">
+            <span class="ip-address">{{ log.ipAddress || '—' }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Time Column -->
+        <ng-container matColumnDef="time">
+  <th mat-header-cell *matHeaderCellDef>Time</th>
+  <td mat-cell *matCellDef="let log">
+    <div class="time-cell">
+      <div class="time-main">
+        <span class="time-date">{{ log.createdAt | date:'dd MMM yyyy' }}</span>
+        <span class="time-time">{{ log.createdAt | date:'h:mm a' }}</span>
+      </div>
+      <span class="time-ago">{{ log.createdAt | timeAgo }}</span>
+    </div>
+  </td>
+</ng-container>
+
+        <!-- Actions Column -->
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-header"></th>
+          <td mat-cell *matCellDef="let log" class="actions-cell">
+            <button mat-icon-button class="btn-view" 
+                    (click)="viewDetail(log.auditLogId)" 
+                    matTooltip="View Details">
+              <mat-icon>visibility</mat-icon>
+            </button>
+            <button mat-icon-button class="btn-copy" 
+                    (click)="copyToClipboard(log)" 
+                    matTooltip="Copy Details">
+              <mat-icon>content_copy</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns" class="table-row"></tr>
+
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════
+       PAGINATION
+       ════════════════════════════════════════════════════════════ -->
+  <div *ngIf="!loading && logs.length > 0" class="pagination-footer">
+    <div class="pagination-info">
+      <span>
+        Showing <strong>{{ ((currentPage - 1) * pageSize) + 1 }}</strong> - 
+        <strong>{{ Math.min(currentPage * pageSize, totalCount) }}</strong> of 
+        <strong>{{ totalCount }}</strong> entries
+      </span>
+    </div>
+    <div class="pagination-controls">
+      <button mat-stroked-button 
+              (click)="goToPage(currentPage - 1)" 
+              [disabled]="currentPage === 1">
+        <mat-icon>chevron_left</mat-icon> Previous
+      </button>
+      
+      <div class="page-numbers">
+        <button mat-stroked-button 
+                *ngFor="let page of getPageNumbers()" 
+                (click)="goToPage(page)"
+                [class.active]="page === currentPage"
+                [class.disabled]="page === -1">
+          {{ page === -1 ? '…' : page }}
+        </button>
+      </div>
+      
+      <button mat-stroked-button 
+              (click)="goToPage(currentPage + 1)" 
+              [disabled]="currentPage === totalPages">
+        Next <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+  </div>
+
+</div>

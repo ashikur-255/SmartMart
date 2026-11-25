@@ -1,0 +1,135 @@
+<div class="login-wrapper">
+
+  <!-- ─── Left Side — Branding ─── -->
+  <div class="login-left">
+    <div class="brand">
+      <div class="brand-icon">🛒</div>
+      <h1>SmartMart</h1>
+      <p>Point of Sale System</p>
+    </div>
+    <div class="features">
+      <div class="feature-item">
+        <span class="fi">📦</span>
+        <span>Inventory Management</span>
+      </div>
+      <div class="feature-item">
+        <span class="fi">💰</span>
+        <span>POS Billing</span>
+      </div>
+      <div class="feature-item">
+        <span class="fi">📊</span>
+        <span>Sales Reports</span>
+      </div>
+      <div class="feature-item">
+        <span class="fi">📈</span>
+        <span>Profit &amp; Loss</span>
+      </div>
+    </div>
+    <div class="login-footer">
+      <span>v2.1.0</span>
+    </div>
+  </div>
+
+  <!-- ─── Right Side — Login Form ─── -->
+  <div class="login-right">
+    <mat-card class="login-card" role="main" aria-label="Login Form">
+
+      <div class="login-header">
+        <h2>Welcome Back</h2>
+        <p>Sign in to continue</p>
+      </div>
+
+      <!-- ─── Error Display ─── -->
+      <div *ngIf="errorMessage" class="error-alert">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage }}</span>
+        <button mat-icon-button (click)="errorMessage = ''" aria-label="Dismiss error">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <!-- ─── Login Form ─── -->
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" autocomplete="off" novalidate>
+
+        <!-- Username Field -->
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Username</mat-label>
+          <input
+            matInput
+            formControlName="userName"
+            placeholder="Enter your username"
+            autocomplete="username"
+            aria-required="true"
+          />
+          <mat-icon matPrefix>person</mat-icon>
+          <mat-error *ngIf="form.get('userName')?.hasError('required') && form.get('userName')?.touched">
+            Username is required
+          </mat-error>
+          <mat-error *ngIf="form.get('userName')?.hasError('minlength') && form.get('userName')?.touched">
+            Minimum 3 characters
+          </mat-error>
+        </mat-form-field>
+
+        <!-- Password Field -->
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Password</mat-label>
+          <input
+            matInput
+            [type]="hidePassword ? 'password' : 'text'"
+            formControlName="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            aria-required="true"
+          />
+          <mat-icon matPrefix>lock</mat-icon>
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="hidePassword = !hidePassword"
+            [attr.aria-label]="hidePassword ? 'Show password' : 'Hide password'"
+          >
+            <mat-icon>{{ hidePassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-error *ngIf="form.get('password')?.hasError('required') && form.get('password')?.touched">
+            Password is required
+          </mat-error>
+          <mat-error *ngIf="form.get('password')?.hasError('minlength') && form.get('password')?.touched">
+            Minimum 4 characters
+          </mat-error>
+        </mat-form-field>
+
+        <!-- Remember Me + Forgot Password -->
+        <div class="form-options">
+          <mat-checkbox formControlName="rememberMe" color="primary">
+            Remember me
+          </mat-checkbox>
+          <a href="#" class="forgot-link" (click)="$event.preventDefault(); onForgotPassword()">
+            Forgot password?
+          </a>
+        </div>
+
+        <!-- Submit Button -->
+        <button
+          mat-raised-button
+          color="primary"
+          type="submit"
+          class="login-btn"
+          [disabled]="form.invalid || loading"
+        >
+          <mat-spinner diameter="22" *ngIf="loading"></mat-spinner>
+          <span *ngIf="!loading">Sign In</span>
+          <span *ngIf="loading">Please wait...</span>
+        </button>
+
+        <!-- Default Credentials Hint -->
+        <div class="login-hint">
+          <small>🔑 Default: <strong>admin</strong> / <strong>Admin&#64;123</strong></small>
+        </div>
+
+      </form>
+
+    </mat-card>
+  </div>
+
+</div>
