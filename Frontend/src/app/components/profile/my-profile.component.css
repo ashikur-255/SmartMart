@@ -470,3 +470,47 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+
+/* ============ Dark Mode Support ============ */
+:host-context(.dark-mode) .profile-container {
+  background: #0f172a;
+}
+
+:host-context(.dark-mode) .page-header,
+:host-context(.dark-mode) .info-card,
+:host-context(.dark-mode) .password-card,
+:host-context(.dark-mode) .edit-profile-section {
+  background: #1e293b;
+  border: 1px solid #334155;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+:host-context(.dark-mode) .page-header h1,
+:host-context(.dark-mode) .info-card h2,
+:host-context(.dark-mode) .password-card h3,
+:host-context(.dark-mode) .edit-profile-section h3,
+:host-context(.dark-mode) .stat-item .stat-value {
+  color: #f8fafc;
+}
+
+:host-context(.dark-mode) .username,
+:host-context(.dark-mode) .stat-item .stat-label {
+  color: #94a3b8;
+}
+
+:host-context(.dark-mode) .user-stats,
+:host-context(.dark-mode) .password-card h3,
+:host-context(.dark-mode) .form-actions {
+  border-color: #334155;
+}
+
+:host-context(.dark-mode) .password-strength,
+:host-context(.dark-mode) .password-match {
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+:host-context(.dark-mode) .strength-bar {
+  background: #334155;
+}

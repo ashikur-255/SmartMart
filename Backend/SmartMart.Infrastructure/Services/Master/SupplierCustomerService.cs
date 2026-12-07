@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.Customer;
 using SmartMart.Application.DTOs.Supplier;
@@ -40,7 +40,7 @@ namespace SmartMart.Infrastructure.Services.Master
         public async Task<ApiResponse<SupplierDto>> GetByIdAsync(int id)
         {
             var s = await _db.Suppliers.FindAsync(id);
-            if (s == null) return ApiResponse<SupplierDto>.Fail("সরবরাহকারী পাওয়া যায়নি।");
+            if (s == null) return ApiResponse<SupplierDto>.Fail("Supplier not found.");
 
             return ApiResponse<SupplierDto>.Ok(new SupplierDto
             {
@@ -79,13 +79,13 @@ namespace SmartMart.Infrastructure.Services.Master
                 Address = supplier.Address,
                 OpeningDue = supplier.OpeningDue,
                 CurrentDue = supplier.CurrentDue
-            }, "সরবরাহকারী যোগ হয়েছে।");
+            }, "Supplier created successfully.");
         }
 
         public async Task<ApiResponse<SupplierDto>> UpdateAsync(int id, UpdateSupplierDto dto)
         {
             var supplier = await _db.Suppliers.FindAsync(id);
-            if (supplier == null) return ApiResponse<SupplierDto>.Fail("সরবরাহকারী পাওয়া যায়নি।");
+            if (supplier == null) return ApiResponse<SupplierDto>.Fail("Supplier not found.");
 
             supplier.SupplierName = dto.SupplierName;
             supplier.Phone = dto.Phone;
@@ -102,20 +102,20 @@ namespace SmartMart.Infrastructure.Services.Master
                 Address = supplier.Address,
                 OpeningDue = supplier.OpeningDue,
                 CurrentDue = supplier.CurrentDue
-            }, "সরবরাহকারী আপডেট হয়েছে।");
+            }, "Supplier updated successfully.");
         }
 
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var supplier = await _db.Suppliers.FindAsync(id);
-            if (supplier == null) return ApiResponse<bool>.Fail("সরবরাহকারী পাওয়া যায়নি।");
+            if (supplier == null) return ApiResponse<bool>.Fail("Supplier not found.");
 
             var hasPurchase = await _db.Purchases.AnyAsync(p => p.SupplierId == id);
-            if (hasPurchase) return ApiResponse<bool>.Fail("এই সরবরাহকারীর ক্রয় রেকর্ড আছে, মুছে ফেলা যাবে না।");
+            if (hasPurchase) return ApiResponse<bool>.Fail("Cannot delete this supplier because they have purchase records.");
 
             _db.Suppliers.Remove(supplier);
             await _db.SaveChangesAsync();
-            return ApiResponse<bool>.Ok(true, "সরবরাহকারী মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Supplier deleted successfully.");
         }
     }
 
@@ -146,7 +146,7 @@ namespace SmartMart.Infrastructure.Services.Master
         public async Task<ApiResponse<CustomerDto>> GetByIdAsync(int id)
         {
             var c = await _db.Customers.FindAsync(id);
-            if (c == null) return ApiResponse<CustomerDto>.Fail("গ্রাহক পাওয়া যায়নি।");
+            if (c == null) return ApiResponse<CustomerDto>.Fail("Customer not found.");
 
             return ApiResponse<CustomerDto>.Ok(new CustomerDto
             {
@@ -184,13 +184,13 @@ namespace SmartMart.Infrastructure.Services.Master
                 Address = customer.Address,
                 OpeningDue = customer.OpeningDue,
                 CurrentDue = customer.CurrentDue
-            }, "গ্রাহক যোগ হয়েছে।");
+            }, "Customer created successfully.");
         }
 
         public async Task<ApiResponse<CustomerDto>> UpdateAsync(int id, UpdateCustomerDto dto)
         {
             var customer = await _db.Customers.FindAsync(id);
-            if (customer == null) return ApiResponse<CustomerDto>.Fail("গ্রাহক পাওয়া যায়নি।");
+            if (customer == null) return ApiResponse<CustomerDto>.Fail("Customer not found.");
 
             customer.CustomerName = dto.CustomerName;
             customer.Phone = dto.Phone;
@@ -207,20 +207,20 @@ namespace SmartMart.Infrastructure.Services.Master
                 Address = customer.Address,
                 OpeningDue = customer.OpeningDue,
                 CurrentDue = customer.CurrentDue
-            }, "গ্রাহক আপডেট হয়েছে।");
+            }, "Customer updated successfully.");
         }
 
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var customer = await _db.Customers.FindAsync(id);
-            if (customer == null) return ApiResponse<bool>.Fail("গ্রাহক পাওয়া যায়নি।");
+            if (customer == null) return ApiResponse<bool>.Fail("Customer not found.");
 
             var hasSale = await _db.Sales.AnyAsync(s => s.CustomerId == id);
-            if (hasSale) return ApiResponse<bool>.Fail("এই গ্রাহকের বিক্রয় রেকর্ড আছে, মুছে ফেলা যাবে না।");
+            if (hasSale) return ApiResponse<bool>.Fail("Cannot delete this customer because they have sales records.");
 
             _db.Customers.Remove(customer);
             await _db.SaveChangesAsync();
-            return ApiResponse<bool>.Ok(true, "গ্রাহক মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Customer deleted successfully.");
         }
     }
 }

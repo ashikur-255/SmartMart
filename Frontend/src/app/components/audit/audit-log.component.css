@@ -1075,3 +1075,58 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+
+/* ============ Dark Mode Support ============ */
+:host-context(.dark-mode) .audit-container {
+  background: #0f172a;
+}
+
+:host-context(.dark-mode) .page-header,
+:host-context(.dark-mode) .entity-cards-section,
+:host-context(.dark-mode) .entity-card,
+:host-context(.dark-mode) .summary-card,
+:host-context(.dark-mode) .filter-section,
+:host-context(.dark-mode) .table-container,
+:host-context(.dark-mode) .empty-state,
+:host-context(.dark-mode) .loading-state,
+:host-context(.dark-mode) .pagination-bar {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+:host-context(.dark-mode) .header-left h1,
+:host-context(.dark-mode) .section-header h2,
+:host-context(.dark-mode) .card-count,
+:host-context(.dark-mode) .summary-card .card-value,
+:host-context(.dark-mode) .stat-value,
+:host-context(.dark-mode) .entity-name,
+:host-context(.dark-mode) .total-records strong,
+:host-context(.dark-mode) .empty-state h3 {
+  color: #f8fafc;
+}
+
+:host-context(.dark-mode) .header-subtitle,
+:host-context(.dark-mode) .section-header p,
+:host-context(.dark-mode) .card-name,
+:host-context(.dark-mode) .summary-card .card-label,
+:host-context(.dark-mode) .stat-label,
+:host-context(.dark-mode) .records-info,
+:host-context(.dark-mode) .empty-state p {
+  color: #94a3b8;
+}
+
+:host-context(.dark-mode) .audit-table th.mat-header-cell {
+  background: #0f172a;
+  color: #cbd5e1 !important;
+}
+
+:host-context(.dark-mode) .audit-table td.mat-cell {
+  color: #e2e8f0;
+  border-bottom-color: #334155;
+}
+
+:host-context(.dark-mode) .table-toolbar {
+  border-bottom-color: #334155;
+}

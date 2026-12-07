@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.Sales;
 using SmartMart.Application.Interfaces.Sales;
@@ -54,7 +54,7 @@ namespace SmartMart.Infrastructure.Services.Sales
                 .Include(s => s.SalePayments)
                 .FirstOrDefaultAsync(x => x.SaleId == id);
 
-            if (s == null) return ApiResponse<SaleDto>.Fail("বিক্রয় তথ্য পাওয়া যায়নি।");
+            if (s == null) return ApiResponse<SaleDto>.Fail("Sale record not found.");
 
             return ApiResponse<SaleDto>.Ok(MapToDto(s));
         }
@@ -139,7 +139,7 @@ namespace SmartMart.Infrastructure.Services.Sales
         public async Task<ApiResponse<SaleDto>> CreateAsync(CreateSaleDto dto, int cashierId)
         {
             if (dto.Items == null || dto.Items.Count == 0)
-                return ApiResponse<SaleDto>.Fail("কমপক্ষে একটি পণ্য যোগ করুন।");
+                return ApiResponse<SaleDto>.Fail("Please add at least one product.");
 
             var productIds = dto.Items.Select(i => i.ProductId).Distinct().ToList();
             var products = await _db.Products
@@ -150,15 +150,15 @@ namespace SmartMart.Infrastructure.Services.Sales
             foreach (var item in dto.Items)
             {
                 if (!products.ContainsKey(item.ProductId))
-                    return ApiResponse<SaleDto>.Fail($"ProductId {item.ProductId} পাওয়া যায়নি।");
+                    return ApiResponse<SaleDto>.Fail($"Product ID {item.ProductId} not found.");
 
                 var product = products[item.ProductId];
 
                 if (item.Quantity <= 0)
-                    return ApiResponse<SaleDto>.Fail("পরিমাণ অবশ্যই ০ এর বেশি হতে হবে।");
+                    return ApiResponse<SaleDto>.Fail("Quantity must be greater than 0.");
 
                 if (product.CurrentStockQty < item.Quantity)
-                    return ApiResponse<SaleDto>.Fail("স্টক যথেষ্ট নেই।");                //product.CurrentStockQty -= item.Quantity;
+                    return ApiResponse<SaleDto>.Fail($"Insufficient stock for '{product.ProductName}'.");
             }
 
             using var transaction = await _db.Database.BeginTransactionAsync();
@@ -229,7 +229,7 @@ namespace SmartMart.Infrastructure.Services.Sales
                     {
                         var fallbackQty = remainingToDeduct;
                         if (product.CurrentStockQty < fallbackQty)
-                            throw new InvalidOperationException($"'{product.ProductName}' এর স্টক যথেষ্ট নেই।");
+                            throw new InvalidOperationException($"Insufficient stock for '{product.ProductName}'.");
 
                         var lineDiscount = item.Discount * fallbackQty / item.Quantity;
                         var lineTotal = (unitPrice * fallbackQty) - lineDiscount;
@@ -299,14 +299,14 @@ namespace SmartMart.Infrastructure.Services.Sales
                     if (customer == null)
                     {
                         await transaction.RollbackAsync();
-                        return ApiResponse<SaleDto>.Fail("গ্রাহক পাওয়া যায়নি।");
+                        return ApiResponse<SaleDto>.Fail("Customer not found.");
                     }
                     customer.CurrentDue += dueAmount;
                 }
                 else if (!dto.CustomerId.HasValue && dueAmount > 0)
                 {
                     await transaction.RollbackAsync();
-                    return ApiResponse<SaleDto>.Fail("Walk-in গ্রাহকের ক্ষেত্রে বাকি রাখা যাবে না। গ্রাহক নির্বাচন করুন অথবা পুরো টাকা নিন।");
+                    return ApiResponse<SaleDto>.Fail("Due balance is not allowed for walk-in customers. Please select a customer or collect full payment.");
                 }
 
                 await _db.SaveChangesAsync();
@@ -317,7 +317,7 @@ namespace SmartMart.Infrastructure.Services.Sales
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                return ApiResponse<SaleDto>.Fail($"বিক্রয় সম্পন্ন করতে সমস্যা হয়েছে। {ex.Message}");
+                return ApiResponse<SaleDto>.Fail($"Failed to complete sale: {ex.Message}");
             }
         }
 
@@ -331,9 +331,9 @@ namespace SmartMart.Infrastructure.Services.Sales
                 .Include(s => s.Customer)
                 .FirstOrDefaultAsync(s => s.SaleId == saleId);
 
-            if (sale == null) return ApiResponse<bool>.Fail("বিক্রয় তথ্য পাওয়া যায়নি।");
+            if (sale == null) return ApiResponse<bool>.Fail("Sale record not found.");
             if (sale.SaleStatus == SaleStatus.Cancelled)
-                return ApiResponse<bool>.Fail("এই বিক্রয় আগেই বাতিল করা হয়েছে।");
+                return ApiResponse<bool>.Fail("This sale has already been cancelled.");
 
             using var transaction = await _db.Database.BeginTransactionAsync();
             try
@@ -385,12 +385,12 @@ namespace SmartMart.Infrastructure.Services.Sales
                 await _db.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                return ApiResponse<bool>.Ok(true, "বিক্রয় বাতিল করা হয়েছে এবং স্টক ফেরত দেওয়া হয়েছে।");
+                return ApiResponse<bool>.Ok(true, "Sale cancelled and stock reverted successfully.");
             }
             catch
             {
                 await transaction.RollbackAsync();
-                return ApiResponse<bool>.Fail("বিক্রয় বাতিল করতে সমস্যা হয়েছে।");
+                return ApiResponse<bool>.Fail("Failed to cancel sale.");
             }
         }
 

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.Product;
 using SmartMart.Application.Interfaces.Product;
@@ -39,7 +39,7 @@ namespace SmartMart.Infrastructure.Services.Product
                 .Include(p => p.UOM).Include(p => p.Supplier)
                 .FirstOrDefaultAsync(x => x.ProductId == id);
 
-            if (p == null) return ApiResponse<ProductDto>.Fail("পণ্য পাওয়া যায়নি।");
+            if (p == null) return ApiResponse<ProductDto>.Fail("Product not found.");
 
             return ApiResponse<ProductDto>.Ok(MapToDto(p));
         }
@@ -54,10 +54,10 @@ namespace SmartMart.Infrastructure.Services.Product
                 .FirstOrDefaultAsync(x => x.Barcode == barcode && x.IsActive);
 
             if (p == null)
-                return ApiResponse<ProductSearchDto>.Fail("এই বারকোডের কোনো পণ্য পাওয়া যায়নি।");
+                return ApiResponse<ProductSearchDto>.Fail("No product found with this barcode.");
 
             if (p.CurrentStockQty <= 0)
-                return ApiResponse<ProductSearchDto>.Fail($"'{p.ProductName}' এর স্টক শেষ।");
+                return ApiResponse<ProductSearchDto>.Fail($"'{p.ProductName}' is out of stock.");
 
             return ApiResponse<ProductSearchDto>.Ok(new ProductSearchDto
             {
@@ -125,7 +125,7 @@ namespace SmartMart.Infrastructure.Services.Product
 
             // Barcode Duplicate Check
             if (await _db.Products.AnyAsync(p => p.Barcode == barcode))
-                return ApiResponse<ProductDto>.Fail("এই বারকোড ইতিমধ্যে ব্যবহৃত হয়েছে।");
+                return ApiResponse<ProductDto>.Fail("This barcode is already in use.");
 
             // SKU Empty হলে NULL করুন
             var sku = string.IsNullOrWhiteSpace(dto.SKU)
@@ -139,7 +139,7 @@ namespace SmartMart.Infrastructure.Services.Product
                     .AnyAsync(p => p.SKU == sku);
 
                 if (skuExists)
-                    return ApiResponse<ProductDto>.Fail("এই SKU ইতিমধ্যে ব্যবহৃত হয়েছে।");
+                    return ApiResponse<ProductDto>.Fail("This SKU is already in use.");
             }
 
             var product = new Domain.Entities.Product.Product
@@ -180,7 +180,7 @@ namespace SmartMart.Infrastructure.Services.Product
             var product = await _db.Products.FindAsync(id);
 
             if (product == null)
-                return ApiResponse<ProductDto>.Fail("পণ্য পাওয়া যায়নি।");
+                return ApiResponse<ProductDto>.Fail("Product not found.");
 
             // Barcode Duplicate Check
             if (!string.IsNullOrWhiteSpace(dto.Barcode))
@@ -191,7 +191,7 @@ namespace SmartMart.Infrastructure.Services.Product
                     .AnyAsync(p => p.Barcode == dto.Barcode && p.ProductId != id);
 
                 if (barcodeExists)
-                    return ApiResponse<ProductDto>.Fail("এই বারকোড ইতিমধ্যে ব্যবহৃত হয়েছে।");
+                    return ApiResponse<ProductDto>.Fail("This barcode is already in use.");
             }
 
             // SKU Empty হলে NULL
@@ -206,7 +206,7 @@ namespace SmartMart.Infrastructure.Services.Product
                     .AnyAsync(p => p.SKU == sku && p.ProductId != id);
 
                 if (skuExists)
-                    return ApiResponse<ProductDto>.Fail("এই SKU ইতিমধ্যে ব্যবহৃত হয়েছে।");
+                    return ApiResponse<ProductDto>.Fail("This SKU is already in use.");
             }
 
             product.ProductName = dto.ProductName.Trim();
@@ -245,17 +245,17 @@ namespace SmartMart.Infrastructure.Services.Product
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var product = await _db.Products.FindAsync(id);
-            if (product == null) return ApiResponse<bool>.Fail("পণ্য পাওয়া যায়নি।");
+            if (product == null) return ApiResponse<bool>.Fail("Product not found.");
 
             var hasSale = await _db.SaleDetails.AnyAsync(s => s.ProductId == id);
             var hasPurchase = await _db.PurchaseDetails.AnyAsync(p => p.ProductId == id);
 
             if (hasSale || hasPurchase)
-                return ApiResponse<bool>.Fail("এই পণ্যের লেনদেন রেকর্ড আছে, মুছে ফেলা যাবে না। আগে Inactive করুন।");
+                return ApiResponse<bool>.Fail("Cannot delete this product because it has transaction records. Deactivate it first.");
 
             _db.Products.Remove(product);
             await _db.SaveChangesAsync();
-            return ApiResponse<bool>.Ok(true, "পণ্য মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Product deleted successfully.");
         }
 
         // ════════════════════════════════════════════════

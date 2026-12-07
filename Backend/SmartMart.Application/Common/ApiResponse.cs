@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -16,7 +16,7 @@ namespace SmartMart.Application.Common
         public T? Data { get; set; }
         public List<string> Errors { get; set; } = new();
 
-        public static ApiResponse<T> Ok(T data, string message = "সফল হয়েছে") =>
+        public static ApiResponse<T> Ok(T data, string message = "Operation successful") =>
             new() { Success = true, Message = message, Data = data };
 
         public static ApiResponse<T> Fail(string message, List<string>? errors = null) =>

@@ -269,6 +269,14 @@ import { CreateUserRequest } from '../../models/auth.model';
       margin-right: 8px;
     }
 
+    :host-context(.dark-mode) .modal-header h2 {
+      color: #f8fafc;
+    }
+
+    :host-context(.dark-mode) .form-actions {
+      border-top-color: #334155;
+    }
+
     @media (max-width: 600px) {
       .modal-container {
         padding: 12px;

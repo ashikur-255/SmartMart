@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.Brand;
 using SmartMart.Application.DTOs.UOM;
@@ -31,7 +31,7 @@ public class BrandService : IBrandService
         public async Task<ApiResponse<BrandDto>> CreateAsync(CreateBrandDto dto)
         {
             var exists = await _db.Brands.AnyAsync(b => b.BrandName == dto.BrandName);
-            if (exists) return ApiResponse<BrandDto>.Fail("এই নামে ব্র্যান্ড ইতিমধ্যে আছে।");
+            if (exists) return ApiResponse<BrandDto>.Fail("A brand with this name already exists.");
 
             var brand = new Brand { BrandName = dto.BrandName, Description = dto.Description };
             _db.Brands.Add(brand);
@@ -42,13 +42,13 @@ public class BrandService : IBrandService
                 BrandId = brand.BrandId,
                 BrandName = brand.BrandName,
                 Description = brand.Description
-            }, "ব্র্যান্ড তৈরি হয়েছে।");
+            }, "Brand created successfully.");
         }
 
         public async Task<ApiResponse<BrandDto>> UpdateAsync(int id, CreateBrandDto dto)
         {
             var brand = await _db.Brands.FindAsync(id);
-            if (brand == null) return ApiResponse<BrandDto>.Fail("ব্র্যান্ড পাওয়া যায়নি।");
+            if (brand == null) return ApiResponse<BrandDto>.Fail("Brand not found.");
 
             brand.BrandName = dto.BrandName;
             brand.Description = dto.Description;
@@ -59,20 +59,20 @@ public class BrandService : IBrandService
                 BrandId = brand.BrandId,
                 BrandName = brand.BrandName,
                 Description = brand.Description
-            }, "ব্র্যান্ড আপডেট হয়েছে।");
+            }, "Brand updated successfully.");
         }
 
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var brand = await _db.Brands.FindAsync(id);
-            if (brand == null) return ApiResponse<bool>.Fail("ব্র্যান্ড পাওয়া যায়নি।");
+            if (brand == null) return ApiResponse<bool>.Fail("Brand not found.");
 
             var hasProducts = await _db.Products.AnyAsync(p => p.BrandId == id);
-            if (hasProducts) return ApiResponse<bool>.Fail("এই ব্র্যান্ডে পণ্য আছে, মুছে ফেলা যাবে না।");
+            if (hasProducts) return ApiResponse<bool>.Fail("Cannot delete this brand because it has associated products.");
 
             _db.Brands.Remove(brand);
             await _db.SaveChangesAsync();
-            return ApiResponse<bool>.Ok(true, "ব্র্যান্ড মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Brand deleted successfully.");
         }
     }
 
@@ -95,7 +95,7 @@ public class BrandService : IBrandService
         public async Task<ApiResponse<UOMDto>> CreateAsync(CreateUOMDto dto)
         {
             var exists = await _db.UOMs.AnyAsync(u => u.UOMName == dto.UOMName);
-            if (exists) return ApiResponse<UOMDto>.Fail("এই নামে একক (Unit) ইতিমধ্যে আছে।");
+            if (exists) return ApiResponse<UOMDto>.Fail("A unit with this name already exists.");
 
             var uom = new UOM { UOMName = dto.UOMName, ShortName = dto.ShortName };
             _db.UOMs.Add(uom);
@@ -106,13 +106,13 @@ public class BrandService : IBrandService
                 UOMId = uom.UOMId,
                 UOMName = uom.UOMName,
                 ShortName = uom.ShortName
-            }, "একক তৈরি হয়েছে।");
+            }, "Unit created successfully.");
         }
 
         public async Task<ApiResponse<UOMDto>> UpdateAsync(int id, CreateUOMDto dto)
         {
             var uom = await _db.UOMs.FindAsync(id);
-            if (uom == null) return ApiResponse<UOMDto>.Fail("একক পাওয়া যায়নি।");
+            if (uom == null) return ApiResponse<UOMDto>.Fail("Unit not found.");
 
             uom.UOMName = dto.UOMName;
             uom.ShortName = dto.ShortName;
@@ -123,20 +123,20 @@ public class BrandService : IBrandService
                 UOMId = uom.UOMId,
                 UOMName = uom.UOMName,
                 ShortName = uom.ShortName
-            }, "একক আপডেট হয়েছে।");
+            }, "Unit updated successfully.");
         }
 
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var uom = await _db.UOMs.FindAsync(id);
-            if (uom == null) return ApiResponse<bool>.Fail("একক পাওয়া যায়নি।");
+            if (uom == null) return ApiResponse<bool>.Fail("Unit not found.");
 
             var hasProducts = await _db.Products.AnyAsync(p => p.UOMId == id);
-            if (hasProducts) return ApiResponse<bool>.Fail("এই এককে পণ্য আছে, মুছে ফেলা যাবে না।");
+            if (hasProducts) return ApiResponse<bool>.Fail("Cannot delete this unit because it has associated products.");
 
             _db.UOMs.Remove(uom);
             await _db.SaveChangesAsync();
-            return ApiResponse<bool>.Ok(true, "একক মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Unit deleted successfully.");
         }
     }
 }

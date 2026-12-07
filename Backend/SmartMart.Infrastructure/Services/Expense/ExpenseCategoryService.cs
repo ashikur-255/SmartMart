@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.Interfaces.Expense;
 using SmartMart.Domain.Entities.Expense;
@@ -39,7 +39,7 @@ namespace SmartMart.Infrastructure.Services.Expense
             var exists = await _db.ExpenseCategories
                 .AnyAsync(c => c.CategoryName == dto.CategoryName);
             if (exists)
-                return ApiResponse<ExpenseCategoryDto>.Fail("এই নামে ক্যাটাগরি ইতিমধ্যে আছে।");
+                return ApiResponse<ExpenseCategoryDto>.Fail("An expense category with this name already exists.");
 
             var category = new ExpenseCategory
             {
@@ -54,14 +54,14 @@ namespace SmartMart.Infrastructure.Services.Expense
                 ExpenseCategoryId = category.ExpenseCategoryId,
                 CategoryName = category.CategoryName,
                 IsActive = category.IsActive
-            }, "খরচের ধরন তৈরি হয়েছে।");
+            }, "Expense category created successfully.");
         }
 
         public async Task<ApiResponse<ExpenseCategoryDto>> UpdateAsync(int id, CreateExpenseCategoryDto dto)
         {
             var category = await _db.ExpenseCategories.FindAsync(id);
             if (category == null)
-                return ApiResponse<ExpenseCategoryDto>.Fail("ক্যাটাগরি পাওয়া যায়নি।");
+                return ApiResponse<ExpenseCategoryDto>.Fail("Expense category not found.");
 
             category.CategoryName = dto.CategoryName;
             await _db.SaveChangesAsync();
@@ -71,22 +71,22 @@ namespace SmartMart.Infrastructure.Services.Expense
                 ExpenseCategoryId = category.ExpenseCategoryId,
                 CategoryName = category.CategoryName,
                 IsActive = category.IsActive
-            }, "আপডেট হয়েছে।");
+            }, "Expense category updated successfully.");
         }
 
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var category = await _db.ExpenseCategories.FindAsync(id);
             if (category == null)
-                return ApiResponse<bool>.Fail("ক্যাটাগরি পাওয়া যায়নি।");
+                return ApiResponse<bool>.Fail("Expense category not found.");
 
             var hasExpense = await _db.Expenses.AnyAsync(e => e.ExpenseCategoryId == id);
             if (hasExpense)
-                return ApiResponse<bool>.Fail("এই ক্যাটাগরিতে খরচ রেকর্ড আছে, মুছে ফেলা যাবে না।");
+                return ApiResponse<bool>.Fail("Cannot delete this category because it has expense records.");
 
             _db.ExpenseCategories.Remove(category);
             await _db.SaveChangesAsync();
-            return ApiResponse<bool>.Ok(true, "মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Expense category deleted successfully.");
         }
     }
 }

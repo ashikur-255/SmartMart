@@ -30,7 +30,7 @@
       <!-- No Items -->
       <div *ngIf="lines.length === 0" class="empty-box">
         <mat-icon>inventory_2</mat-icon>
-        <p>কোনো item পাওয়া যায়নি।</p>
+        <p>No items found.</p>
       </div>
 
       <!-- Return Lines -->
@@ -70,7 +70,7 @@
         <mat-form-field appearance="outline" class="full">
           <mat-label>Additional Note (optional)</mat-label>
           <textarea matInput rows="2" [(ngModel)]="reasonNote" 
-                    placeholder="যেমন: নষ্ট পণ্য, ভুল আইটেম ইত্যাদি"
+                    placeholder="e.g., Damaged product, wrong item, etc."
                     [disabled]="saving"></textarea>
         </mat-form-field>
       </div>
@@ -106,7 +106,7 @@
         </div>
         <div class="preview-row cash-refund" *ngIf="cashToRefund > 0">
           <mat-icon>payments</mat-icon>
-          <span>গ্রাহককে ক্যাশ ফেরত দিতে হবে</span>
+          <span>Cash refund required for customer</span>
           <span class="amount">৳{{ cashToRefund | number:'1.0-2' }}</span>
         </div>
       </div>

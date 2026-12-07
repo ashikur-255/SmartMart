@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.Interfaces.Expense;
 using SmartMart.Infrastructure.Data;
@@ -48,7 +48,7 @@ namespace SmartMart.Infrastructure.Services.Expense
             var e = await _db.Expenses.Include(x => x.ExpenseCategory)
                 .FirstOrDefaultAsync(x => x.ExpenseId == id);
 
-            if (e == null) return ApiResponse<ExpenseDto>.Fail("খরচ তথ্য পাওয়া যায়নি।");
+            if (e == null) return ApiResponse<ExpenseDto>.Fail("Expense record not found.");
             return ApiResponse<ExpenseDto>.Ok(MapToDto(e));
         }
 
@@ -56,7 +56,7 @@ namespace SmartMart.Infrastructure.Services.Expense
         {
             var category = await _db.ExpenseCategories.FindAsync(dto.ExpenseCategoryId);
             if (category == null)
-                return ApiResponse<ExpenseDto>.Fail("খরচের ধরন পাওয়া যায়নি।");
+                return ApiResponse<ExpenseDto>.Fail("Expense category not found.");
 
             var expense = new Domain.Entities.Expense.Expense
             {
@@ -76,7 +76,7 @@ namespace SmartMart.Infrastructure.Services.Expense
             }
             catch (Exception ex)
             {
-                return ApiResponse<ExpenseDto>.Fail("সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+                return ApiResponse<ExpenseDto>.Fail("Server error occurred. Please try again.");
             }
 
             return await GetByIdAsync(expense.ExpenseId);
@@ -85,7 +85,7 @@ namespace SmartMart.Infrastructure.Services.Expense
         public async Task<ApiResponse<ExpenseDto>> UpdateAsync(int id, UpdateExpenseDto dto)
         {
             var expense = await _db.Expenses.FindAsync(id);
-            if (expense == null) return ApiResponse<ExpenseDto>.Fail("খরচ তথ্য পাওয়া যায়নি।");
+            if (expense == null) return ApiResponse<ExpenseDto>.Fail("Expense record not found.");
 
             expense.ExpenseCategoryId = dto.ExpenseCategoryId;
             expense.Title = dto.Title;
@@ -101,11 +101,11 @@ namespace SmartMart.Infrastructure.Services.Expense
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var expense = await _db.Expenses.FindAsync(id);
-            if (expense == null) return ApiResponse<bool>.Fail("খরচ তথ্য পাওয়া যায়নি।");
+            if (expense == null) return ApiResponse<bool>.Fail("Expense record not found.");
 
             _db.Expenses.Remove(expense);
             await _db.SaveChangesAsync();
-            return ApiResponse<bool>.Ok(true, "মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Expense deleted successfully.");
         }
 
         private async Task<string> GenerateExpenseNoAsync()

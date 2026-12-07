@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.StockAdjustmentDtos;
 using SmartMart.Application.Interfaces.Return;
@@ -76,10 +76,10 @@ namespace SmartMart.Infrastructure.Services.Return
         public async Task<ApiResponse<StockAdjustmentDto>> CreateAsync(CreateStockAdjustmentDto dto)
         {
             var product = await _db.Products.FindAsync(dto.ProductId);
-            if (product == null) return ApiResponse<StockAdjustmentDto>.Fail("পণ্য পাওয়া যায়নি।");
+            if (product == null) return ApiResponse<StockAdjustmentDto>.Fail("Product not found.");
 
             if (dto.Quantity <= 0)
-                return ApiResponse<StockAdjustmentDto>.Fail("পরিমাণ অবশ্যই ০ এর বেশি হতে হবে।");
+                return ApiResponse<StockAdjustmentDto>.Fail("Quantity must be greater than 0.");
 
             // Damage/Loss হলে stock কমে, Found/Opening হলে stock বাড়ে
             var isDecrease = dto.AdjustmentType == AdjustmentType.Damage || dto.AdjustmentType == AdjustmentType.Loss;
@@ -87,7 +87,7 @@ namespace SmartMart.Infrastructure.Services.Return
 
             if (isDecrease && product.CurrentStockQty < dto.Quantity)
                 return ApiResponse<StockAdjustmentDto>.Fail(
-                    $"পর্যাপ্ত স্টক নেই। বর্তমান স্টক: {product.CurrentStockQty}");
+                    $"Insufficient stock. Current stock: {product.CurrentStockQty}");
 
             using var transaction = await _db.Database.BeginTransactionAsync();
             try
@@ -131,12 +131,12 @@ namespace SmartMart.Infrastructure.Services.Return
                 await _db.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                return ApiResponse<StockAdjustmentDto>.Ok(MapToDto(adjustment, product.ProductName), "স্টক সমন্বয় সফল হয়েছে।");
+                return ApiResponse<StockAdjustmentDto>.Ok(MapToDto(adjustment, product.ProductName), "Stock adjustment completed successfully.");
             }
             catch
             {
                 await transaction.RollbackAsync();
-                return ApiResponse<StockAdjustmentDto>.Fail("স্টক সমন্বয় করতে সমস্যা হয়েছে।");
+                return ApiResponse<StockAdjustmentDto>.Fail("Failed to complete stock adjustment.");
             }
         }
 

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.Return;
 using SmartMart.Application.DTOs.StockAdjustmentDtos;
@@ -42,7 +42,7 @@ namespace SmartMart.Infrastructure.Services.Return
                 .Include(r => r.SaleReturnDetails).ThenInclude(d => d.Product)
                 .FirstOrDefaultAsync(x => x.SaleReturnId == id);
 
-            if (r == null) return ApiResponse<SaleReturnDto>.Fail("রিটার্ন তথ্য পাওয়া যায়নি।");
+            if (r == null) return ApiResponse<SaleReturnDto>.Fail("Return record not found.");
             return ApiResponse<SaleReturnDto>.Ok(MapToDto(r));
         }
 
@@ -65,12 +65,12 @@ namespace SmartMart.Infrastructure.Services.Return
                 .Include(s => s.Customer)
                 .FirstOrDefaultAsync(s => s.SaleId == dto.SaleId);
 
-            if (sale == null) return ApiResponse<SaleReturnDto>.Fail("বিক্রয় তথ্য পাওয়া যায়নি।");
+            if (sale == null) return ApiResponse<SaleReturnDto>.Fail("Sale record not found.");
             if (sale.SaleStatus == SaleStatus.Cancelled)
-                return ApiResponse<SaleReturnDto>.Fail("বাতিল হওয়া বিক্রয়ে রিটার্ন করা যাবে না।");
+                return ApiResponse<SaleReturnDto>.Fail("Cannot process return for a cancelled sale.");
 
             if (dto.Items == null || dto.Items.Count == 0)
-                return ApiResponse<SaleReturnDto>.Fail("কমপক্ষে একটি পণ্য যোগ করুন।");
+                return ApiResponse<SaleReturnDto>.Fail("Please add at least one product.");
 
             // ── ইতিমধ্যে কতটা return হয়েছে তা বের করা (একই product বারবার return আটকাতে) ──
             var alreadyReturned = await _db.SaleReturnDetails
@@ -83,7 +83,7 @@ namespace SmartMart.Infrastructure.Services.Return
             {
                 var soldDetail = sale.SaleDetails.Where(d => d.ProductId == item.ProductId).ToList();
                 if (soldDetail.Count == 0)
-                    return ApiResponse<SaleReturnDto>.Fail($"ProductId {item.ProductId} এই বিক্রয়ে নেই।");
+                    return ApiResponse<SaleReturnDto>.Fail($"Product ID {item.ProductId} is not part of this sale.");
 
                 var totalSoldQty = soldDetail.Sum(d => d.Quantity);
                 var alreadyReturnedQty = alreadyReturned.GetValueOrDefault(item.ProductId, 0);
@@ -91,7 +91,7 @@ namespace SmartMart.Infrastructure.Services.Return
 
                 if (item.Quantity > availableToReturn)
                     return ApiResponse<SaleReturnDto>.Fail(
-                        $"ProductId {item.ProductId} এর জন্য সর্বোচ্চ {availableToReturn} টি ফেরত দেওয়া যাবে।");
+                        $"Maximum {availableToReturn} item(s) can be returned for Product ID {item.ProductId}.");
             }
 
             using var transaction = await _db.Database.BeginTransactionAsync();
@@ -194,7 +194,7 @@ namespace SmartMart.Infrastructure.Services.Return
             catch
             {
                 await transaction.RollbackAsync();
-                return ApiResponse<SaleReturnDto>.Fail("রিটার্ন সম্পন্ন করতে সমস্যা হয়েছে।");
+                return ApiResponse<SaleReturnDto>.Fail("Failed to process return. Please try again.");
             }
         }
 

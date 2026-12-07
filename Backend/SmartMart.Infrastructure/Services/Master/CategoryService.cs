@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.Category;
 using SmartMart.Application.Interfaces.Master;
@@ -41,7 +41,7 @@ namespace SmartMart.Infrastructure.Services.Master
                 .FirstOrDefaultAsync(x => x.CategoryId == id);
 
             if (c == null)
-                return ApiResponse<CategoryDto>.Fail("ক্যাটাগরি পাওয়া যায়নি।");
+                return ApiResponse<CategoryDto>.Fail("Category not found.");
 
             return ApiResponse<CategoryDto>.Ok(new CategoryDto
             {
@@ -58,7 +58,7 @@ namespace SmartMart.Infrastructure.Services.Master
         {
             var exists = await _db.Categories.AnyAsync(x => x.CategoryName == dto.CategoryName);
             if (exists)
-                return ApiResponse<CategoryDto>.Fail("এই নামে ক্যাটাগরি ইতিমধ্যে আছে।");
+                return ApiResponse<CategoryDto>.Fail("A category with this name already exists.");
 
             var category = new Category
             {
@@ -78,14 +78,14 @@ namespace SmartMart.Infrastructure.Services.Master
                 ParentCategoryId = category.ParentCategoryId,
                 Description = category.Description,
                 IsActive = category.IsActive
-            }, "ক্যাটাগরি তৈরি হয়েছে।");
+            }, "Category created successfully.");
         }
 
         public async Task<ApiResponse<CategoryDto>> UpdateAsync(int id, UpdateCategoryDto dto)
         {
             var category = await _db.Categories.FindAsync(id);
             if (category == null)
-                return ApiResponse<CategoryDto>.Fail("ক্যাটাগরি পাওয়া যায়নি।");
+                return ApiResponse<CategoryDto>.Fail("Category not found.");
 
             category.CategoryName = dto.CategoryName;
             category.ParentCategoryId = dto.ParentCategoryId;
@@ -101,23 +101,23 @@ namespace SmartMart.Infrastructure.Services.Master
                 ParentCategoryId = category.ParentCategoryId,
                 Description = category.Description,
                 IsActive = category.IsActive
-            }, "ক্যাটাগরি আপডেট হয়েছে।");
+            }, "Category updated successfully.");
         }
 
         public async Task<ApiResponse<bool>> DeleteAsync(int id)
         {
             var category = await _db.Categories.FindAsync(id);
             if (category == null)
-                return ApiResponse<bool>.Fail("ক্যাটাগরি পাওয়া যায়নি।");
+                return ApiResponse<bool>.Fail("Category not found.");
 
             var hasProducts = await _db.Products.AnyAsync(p => p.CategoryId == id);
             if (hasProducts)
-                return ApiResponse<bool>.Fail("এই ক্যাটাগরিতে পণ্য আছে, মুছে ফেলা যাবে না। আগে Inactive করুন।");
+                return ApiResponse<bool>.Fail("Cannot delete this category because it has products. Deactivate it first.");
 
             _db.Categories.Remove(category);
             await _db.SaveChangesAsync();
 
-            return ApiResponse<bool>.Ok(true, "ক্যাটাগরি মুছে ফেলা হয়েছে।");
+            return ApiResponse<bool>.Ok(true, "Category deleted successfully.");
         }
     }
 }

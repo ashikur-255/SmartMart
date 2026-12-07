@@ -49,8 +49,8 @@ static async Task SeedAdminUserAsync(WebApplication app)
     var db = scope.ServiceProvider.GetRequiredService<SmartMart.Infrastructure.Data.AppDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<SmartMart.Application.Interfaces.Auth.IPasswordHasher>();
 
-    // ── ১. সমস্ত Default Role তৈরি করা (স্থায়ী সমাধান) ──
-    string[] defaultRoles = { "Admin", "Cashier", "User" };
+    // ── Seed Default Roles ──
+    string[] defaultRoles = { "Admin", "Manager", "Cashier", "User" };
     foreach (var roleName in defaultRoles)
     {
         if (!await db.Roles.AnyAsync(r => r.RoleName == roleName))

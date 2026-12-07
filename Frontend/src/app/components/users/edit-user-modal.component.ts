@@ -14,6 +14,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatChipsModule } from '@angular/material/chips';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 import { AppUser, UpdateUserRequest, UpdateUserRoleRequest } from '../../models/auth.model';
 
 @Component({
@@ -409,6 +410,20 @@ import { AppUser, UpdateUserRequest, UpdateUserRoleRequest } from '../../models/
       margin: 0 10px;
     }
 
+    :host-context(.dark-mode) .modal-header h2,
+    :host-context(.dark-mode) .user-name {
+      color: #f8fafc;
+    }
+
+    :host-context(.dark-mode) .user-info-card {
+      background: #0f172a;
+      border-color: #334155;
+    }
+
+    :host-context(.dark-mode) .modal-footer {
+      border-top-color: #334155;
+    }
+
     @media (max-width: 600px) {
       .modal-wrapper {
         min-width: unset;
@@ -449,6 +464,7 @@ export class EditUserModalComponent implements OnInit {
     private fb: FormBuilder,
     private authService: AuthService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     public dialogRef: MatDialogRef<EditUserModalComponent>,
     @Inject(MAT_DIALOG_DATA) public data: { user: AppUser }
   ) {}
@@ -574,9 +590,15 @@ export class EditUserModalComponent implements OnInit {
     });
   }
 
-  cancel(): void {
+  async cancel(): Promise<void> {
     if (this.isFormDirty() && !this.saving) {
-      const confirmClose = confirm('You have unsaved changes. Are you sure you want to close?');
+      const confirmClose = await this.confirmService.ask({
+        title: 'Discard Changes?',
+        message: 'You have unsaved changes. Are you sure you want to close?',
+        confirmText: 'Discard',
+        cancelText: 'Keep Editing',
+        type: 'warning'
+      });
       if (!confirmClose) return;
     }
     this.dialogRef.close(false);

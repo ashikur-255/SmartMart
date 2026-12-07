@@ -1,21 +1,37 @@
 <!-- src/app/components/users/list/user-list.component.html -->
 
 <div class="user-list-container">
-  <!-- Header -->
+  <!-- Hero Header -->
   <div class="page-header">
     <div class="header-left">
-      <h1>
-        <mat-icon>people</mat-icon>
-        User Management
-      </h1>
-      <span class="user-count">{{ totalUsers }} users</span>
+      <div class="header-icon-box">
+        <mat-icon>manage_accounts</mat-icon>
+      </div>
+      <div class="header-title-group">
+        <div class="title-row">
+          <h1>User Management</h1>
+          <span class="user-count-badge">{{ totalUsers }} {{ totalUsers === 1 ? 'user' : 'users' }}</span>
+        </div>
+        <p class="header-subtitle">Manage team accounts, roles, permissions, and account status</p>
+      </div>
     </div>
+
     <div class="header-right">
-      <button 
-        mat-raised-button 
-        color="primary" 
+      <button
+        mat-stroked-button
+        class="btn-export"
+        (click)="exportCsv()"
+        [disabled]="isLoading || dataSource.data.length === 0">
+        <mat-icon>download</mat-icon>
+        Export CSV
+      </button>
+
+      <button
+        mat-raised-button
+        color="primary"
+        class="btn-add-user"
         (click)="openAddUser()">
-        <mat-icon>add</mat-icon>
+        <mat-icon>person_add</mat-icon>
         Add User
       </button>
     </div>
@@ -26,11 +42,12 @@
     <mat-card class="stat-card total">
       <div class="stat-content">
         <div class="stat-icon">
-          <mat-icon>people</mat-icon>
+          <mat-icon>groups</mat-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-value">{{ totalUsers }}</div>
           <div class="stat-label">Total Users</div>
+          <div class="stat-value">{{ totalUsers }}</div>
+          <div class="stat-hint">{{ totalManagers }} Managers &bull; {{ totalCashiers }} Cashiers</div>
         </div>
       </div>
     </mat-card>
@@ -38,11 +55,12 @@
     <mat-card class="stat-card active">
       <div class="stat-content">
         <div class="stat-icon">
-          <mat-icon>check_circle</mat-icon>
+          <mat-icon>verified_user</mat-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-value">{{ totalActive }}</div>
           <div class="stat-label">Active Users</div>
+          <div class="stat-value">{{ totalActive }}</div>
+          <div class="stat-hint">Authorized for system access</div>
         </div>
       </div>
     </mat-card>
@@ -50,11 +68,12 @@
     <mat-card class="stat-card inactive">
       <div class="stat-content">
         <div class="stat-icon">
-          <mat-icon>block</mat-icon>
+          <mat-icon>person_off</mat-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-value">{{ totalInactive }}</div>
           <div class="stat-label">Inactive Users</div>
+          <div class="stat-value">{{ totalInactive }}</div>
+          <div class="stat-hint">Suspended or disabled accounts</div>
         </div>
       </div>
     </mat-card>
@@ -65,8 +84,9 @@
           <mat-icon>admin_panel_settings</mat-icon>
         </div>
         <div class="stat-info">
+          <div class="stat-label">Administrators</div>
           <div class="stat-value">{{ totalAdmins }}</div>
-          <div class="stat-label">Admins</div>
+          <div class="stat-hint">Full administrative privileges</div>
         </div>
       </div>
     </mat-card>
@@ -76,29 +96,30 @@
   <mat-card class="filters-card">
     <div class="filters-content">
       <div class="search-field">
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>Search Users</mat-label>
-          <input 
-            matInput 
-            [(ngModel)]="searchTerm" 
-            (input)="applyFilter()"
-            placeholder="Search by name, email, or username">
-          <mat-icon matSuffix>search</mat-icon>
-          <button 
-            *ngIf="searchTerm" 
-            matSuffix 
-            mat-icon-button 
-            (click)="clearFilter()"
-            type="button">
+          <input
+            matInput
+            [(ngModel)]="searchTerm"
+            (input)="applyFilters()"
+            placeholder="Search by name, username, email, or phone">
+          <mat-icon matPrefix>search</mat-icon>
+          <button
+            *ngIf="searchTerm"
+            matSuffix
+            mat-icon-button
+            (click)="searchTerm = ''; applyFilters()"
+            type="button"
+            matTooltip="Clear search">
             <mat-icon>close</mat-icon>
           </button>
         </mat-form-field>
       </div>
 
       <div class="filter-actions">
-        <mat-form-field appearance="outline" class="role-filter">
+        <mat-form-field appearance="outline" class="role-filter" subscriptSizing="dynamic">
           <mat-label>Filter by Role</mat-label>
-          <mat-select [(value)]="selectedRole" (selectionChange)="onRoleFilterChange($event.value)">
+          <mat-select [(ngModel)]="selectedRole" (selectionChange)="applyFilters()">
             <mat-option value="">All Roles</mat-option>
             <mat-option *ngFor="let role of availableRoles" [value]="role">
               {{ role }}
@@ -106,11 +127,30 @@
           </mat-select>
         </mat-form-field>
 
-        <button 
-          mat-stroked-button 
+        <mat-form-field appearance="outline" class="status-filter" subscriptSizing="dynamic">
+          <mat-label>Status</mat-label>
+          <mat-select [(ngModel)]="selectedStatus" (selectionChange)="applyFilters()">
+            <mat-option value="">All Status</mat-option>
+            <mat-option value="active">Active Only</mat-option>
+            <mat-option value="inactive">Inactive Only</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <button
+          *ngIf="hasActiveFilters()"
+          mat-stroked-button
+          class="btn-clear"
+          (click)="clearFilter()">
+          <mat-icon>filter_alt_off</mat-icon>
+          Clear
+        </button>
+
+        <button
+          mat-stroked-button
+          class="btn-refresh"
           (click)="refresh()"
           [disabled]="isLoading">
-          <mat-icon>refresh</mat-icon>
+          <mat-icon [class.spin]="isLoading">refresh</mat-icon>
           Refresh
         </button>
       </div>
@@ -119,9 +159,15 @@
 
   <!-- Table -->
   <mat-card class="table-card">
+    <div class="table-toolbar" *ngIf="!isLoading">
+      <span class="table-summary">
+        Showing <strong>{{ filteredCount }}</strong> of <strong>{{ totalUsers }}</strong> users
+      </span>
+    </div>
+
     <div class="table-container">
-      <mat-table 
-        [dataSource]="dataSource" 
+      <mat-table
+        [dataSource]="dataSource"
         matSort
         class="user-table">
 
@@ -130,12 +176,16 @@
           <mat-header-cell *matHeaderCellDef mat-sort-header>User</mat-header-cell>
           <mat-cell *matCellDef="let user">
             <div class="user-info">
-              <div class="user-avatar" [style.background]="user.isActive ? '#1976d2' : '#9e9e9e'">
+              <div class="user-avatar" [style.background]="getAvatarGradient(user)">
                 {{ getUserInitials(user) }}
+                <span class="presence-dot" [class.online]="user.isActive"></span>
               </div>
               <div class="user-details">
-                <div class="user-fullname">{{ user.fullName }}</div>
-                <div class="user-id">ID: {{ user.userId }}</div>
+                <div class="user-fullname-row">
+                  <span class="user-fullname">{{ user.fullName }}</span>
+                  <span class="you-badge" *ngIf="isCurrentUser(user)">You</span>
+                </div>
+                <div class="user-id">ID #{{ user.userId }}</div>
               </div>
             </div>
           </mat-cell>
@@ -145,8 +195,7 @@
         <ng-container matColumnDef="userName">
           <mat-header-cell *matHeaderCellDef mat-sort-header>Username</mat-header-cell>
           <mat-cell *matCellDef="let user">
-            <!-- ✅ FIXED: Escaped @ symbol -->
-            <div class="username-cell">&#64;{{ user.userName }}</div>
+            <span class="username-pill">&#64;{{ user.userName }}</span>
           </mat-cell>
         </ng-container>
 
@@ -155,8 +204,8 @@
           <mat-header-cell *matHeaderCellDef mat-sort-header>Email</mat-header-cell>
           <mat-cell *matCellDef="let user">
             <div class="email-cell">
-              <mat-icon>email</mat-icon>
-              <a href="mailto:{{ user.email }}">{{ user.email }}</a>
+              <mat-icon>mail_outline</mat-icon>
+              <a [href]="'mailto:' + user.email">{{ user.email }}</a>
             </div>
           </mat-cell>
         </ng-container>
@@ -166,8 +215,8 @@
           <mat-header-cell *matHeaderCellDef>Phone</mat-header-cell>
           <mat-cell *matCellDef="let user">
             <div class="phone-cell">
-              <mat-icon>phone</mat-icon>
-              {{ user.phone || '—' }}
+              <mat-icon>call</mat-icon>
+              <span>{{ user.phone || 'Not set' }}</span>
             </div>
           </mat-cell>
         </ng-container>
@@ -176,15 +225,15 @@
         <ng-container matColumnDef="roles">
           <mat-header-cell *matHeaderCellDef>Role</mat-header-cell>
           <mat-cell *matCellDef="let user">
-            <mat-chip-set>
-              <mat-chip 
+            <div class="role-pills">
+              <span
                 *ngFor="let role of user.roles"
-                [color]="getRoleColor(role)"
-                highlighted
-                size="small">
+                class="role-pill"
+                [ngClass]="getRoleClass(role)">
+                <mat-icon>{{ getRoleIcon(role) }}</mat-icon>
                 {{ role }}
-              </mat-chip>
-            </mat-chip-set>
+              </span>
+            </div>
           </mat-cell>
         </ng-container>
 
@@ -195,11 +244,12 @@
             <div class="status-cell">
               <mat-slide-toggle
                 [checked]="user.isActive"
-                (change)="toggleStatus(user)"
+                (change)="toggleStatus(user, $event)"
                 [color]="getStatusColor(user.isActive)"
-                [disabled]="isLoading">
+                [disabled]="isLoading || isCurrentUser(user)"
+                [matTooltip]="isCurrentUser(user) ? 'Cannot deactivate your own account' : (user.isActive ? 'Deactivate user' : 'Activate user')">
               </mat-slide-toggle>
-              <span class="status-text" [class.active]="user.isActive" [class.inactive]="!user.isActive">
+              <span class="status-badge" [class.active]="user.isActive" [class.inactive]="!user.isActive">
                 {{ getStatusText(user.isActive) }}
               </span>
             </div>
@@ -211,8 +261,8 @@
           <mat-header-cell *matHeaderCellDef mat-sort-header>Joined</mat-header-cell>
           <mat-cell *matCellDef="let user">
             <div class="date-cell">
-              <div>{{ user.createdAt | date:'mediumDate' }}</div>
-              <div class="time">{{ user.createdAt | date:'shortTime' }}</div>
+              <div class="date-main">{{ user.createdAt | date:'mediumDate' }}</div>
+              <div class="date-time">{{ user.createdAt | date:'shortTime' }}</div>
             </div>
           </mat-cell>
         </ng-container>
@@ -222,41 +272,40 @@
           <mat-header-cell *matHeaderCellDef>Actions</mat-header-cell>
           <mat-cell *matCellDef="let user">
             <div class="actions-cell">
-              <!-- Edit -->
-              <button 
-                mat-icon-button 
+              <button
+                mat-icon-button
+                class="action-btn edit-btn"
                 matTooltip="Edit User"
                 (click)="openEditUser(user)">
-                <mat-icon class="edit-icon">edit</mat-icon>
+                <mat-icon>edit</mat-icon>
               </button>
 
-              <!-- Reset Password -->
-              <button 
-                mat-icon-button 
+              <button
+                mat-icon-button
+                class="action-btn reset-btn"
                 matTooltip="Reset Password"
                 (click)="openResetPassword(user)">
-                <mat-icon class="reset-icon">lock_reset</mat-icon>
+                <mat-icon>lock_reset</mat-icon>
               </button>
 
-              <!-- Role Change Dropdown -->
-              <mat-form-field appearance="outline" class="role-select">
-                <mat-select 
+              <mat-form-field appearance="outline" class="role-select" subscriptSizing="dynamic">
+                <mat-select
                   [value]="user.roles[0]"
-                  (selectionChange)="changeRole(user, $event.value)"
-                  placeholder="Change Role">
+                  (selectionChange)="changeRole(user, $event.value, $event)"
+                  placeholder="Role">
                   <mat-option *ngFor="let role of availableRoles" [value]="role">
                     {{ role }}
                   </mat-option>
                 </mat-select>
               </mat-form-field>
 
-              <!-- Delete -->
-              <button 
-                mat-icon-button 
-                matTooltip="Delete User"
+              <button
+                mat-icon-button
+                class="action-btn delete-btn"
+                [matTooltip]="isCurrentUser(user) ? 'Cannot delete your own account' : 'Delete User'"
                 (click)="deleteUser(user)"
-                color="warn">
-                <mat-icon>delete</mat-icon>
+                [disabled]="isCurrentUser(user)">
+                <mat-icon>delete_outline</mat-icon>
               </button>
             </div>
           </mat-cell>
@@ -269,12 +318,22 @@
         <tr class="mat-row" *matNoDataRow>
           <td class="mat-cell" [attr.colspan]="displayedColumns.length">
             <div class="empty-state">
-              <mat-icon>people_outline</mat-icon>
+              <div class="empty-icon-box">
+                <mat-icon>people_outline</mat-icon>
+              </div>
               <h3>No users found</h3>
-              <p *ngIf="searchTerm || selectedRole">
-                Try adjusting your search or filter criteria
+              <p *ngIf="hasActiveFilters()">
+                No accounts match your current search or filter criteria.
               </p>
-              <button mat-raised-button color="primary" (click)="clearFilter()">
+              <p *ngIf="!hasActiveFilters()">
+                Create your first team member account to get started.
+              </p>
+              <button
+                *ngIf="hasActiveFilters()"
+                mat-stroked-button
+                color="primary"
+                (click)="clearFilter()">
+                <mat-icon>filter_alt_off</mat-icon>
                 Clear Filters
               </button>
             </div>
@@ -282,18 +341,17 @@
         </tr>
       </mat-table>
 
-      <!-- Loading Spinner -->
+      <!-- Loading Overlay -->
       <div class="loading-overlay" *ngIf="isLoading">
-        <mat-spinner diameter="50"></mat-spinner>
+        <mat-spinner diameter="44"></mat-spinner>
+        <span>Loading users...</span>
       </div>
     </div>
 
     <!-- Paginator -->
-    <mat-paginator 
+    <mat-paginator
       [pageSizeOptions]="[5, 10, 25, 50]"
       [pageSize]="10"
-      [length]="totalUsers"
-      (page)="onPageChange()"
       showFirstLastButtons>
     </mat-paginator>
   </mat-card>

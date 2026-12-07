@@ -124,7 +124,7 @@ export class CustomerPaymentModalComponent {
       },
       error: (err) => {
   this.saving = false;
-  this.toast.error(err?.message || 'সমস্যা হয়েছে।');   // 👈 এখন আসল কারণ দেখাবে
+        this.toast.error(err?.message || 'An error occurred.');
 }
     });
   }

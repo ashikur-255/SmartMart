@@ -1,4 +1,4 @@
-﻿using SmartMart.Application.Common;
+using SmartMart.Application.Common;
 using System.Net;
 using System.Text.Json;
 
@@ -28,7 +28,7 @@ namespace SmartMart.API.Middleware
                 context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
                 context.Response.ContentType = "application/json";
 
-                var response = ApiResponse<object>.Fail("সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+                var response = ApiResponse<object>.Fail("An unexpected server error occurred. Please try again.");
                 await context.Response.WriteAsync(JsonSerializer.Serialize(response));
             }
         }
