@@ -182,10 +182,12 @@
               </div>
               <div class="user-details">
                 <div class="user-fullname-row">
-                  <span class="user-fullname">{{ user.fullName }}</span>
+                  <span class="user-fullname" [matTooltip]="user.fullName">{{ user.fullName }}</span>
+                </div>
+                <div class="user-meta-row">
+                  <span class="user-id">ID #{{ user.userId }}</span>
                   <span class="you-badge" *ngIf="isCurrentUser(user)">You</span>
                 </div>
-                <div class="user-id">ID #{{ user.userId }}</div>
               </div>
             </div>
           </mat-cell>
@@ -203,7 +205,7 @@
         <ng-container matColumnDef="email">
           <mat-header-cell *matHeaderCellDef mat-sort-header>Email</mat-header-cell>
           <mat-cell *matCellDef="let user">
-            <div class="email-cell">
+            <div class="email-cell" [matTooltip]="user.email">
               <mat-icon>mail_outline</mat-icon>
               <a [href]="'mailto:' + user.email">{{ user.email }}</a>
             </div>
@@ -288,16 +290,26 @@
                 <mat-icon>lock_reset</mat-icon>
               </button>
 
-              <mat-form-field appearance="outline" class="role-select" subscriptSizing="dynamic">
-                <mat-select
-                  [value]="user.roles[0]"
-                  (selectionChange)="changeRole(user, $event.value, $event)"
-                  placeholder="Role">
-                  <mat-option *ngFor="let role of availableRoles" [value]="role">
-                    {{ role }}
-                  </mat-option>
-                </mat-select>
-              </mat-form-field>
+              <button
+                mat-icon-button
+                class="action-btn role-btn"
+                matTooltip="Change Role"
+                [matMenuTriggerFor]="roleMenu">
+                <mat-icon>admin_panel_settings</mat-icon>
+              </button>
+
+              <mat-menu #roleMenu="matMenu" class="role-menu">
+                <div class="role-menu-header">Assign Role</div>
+                <button
+                  mat-menu-item
+                  *ngFor="let role of availableRoles"
+                  (click)="changeRole(user, role)"
+                  [disabled]="user.roles[0] === role">
+                  <mat-icon>{{ getRoleIcon(role) }}</mat-icon>
+                  <span>{{ role }}</span>
+                  <mat-icon class="role-check" *ngIf="user.roles[0] === role">check</mat-icon>
+                </button>
+              </mat-menu>
 
               <button
                 mat-icon-button
