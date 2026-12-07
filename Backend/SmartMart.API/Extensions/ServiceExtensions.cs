@@ -128,6 +128,7 @@ namespace SmartMart.API.Extensions
             services.AddScoped<IProductService, Infrastructure.Services.Product.ProductService>();
             // Purchase
             services.AddScoped<IPurchaseService, PurchaseService>();
+            services.AddScoped<IPurchaseReturnService, PurchaseReturnService>();
 
             // Sales
             services.AddScoped<ISaleService, SaleService>();

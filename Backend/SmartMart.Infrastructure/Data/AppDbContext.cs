@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using SmartMart.Domain.Entities.Auth;
 using SmartMart.Domain.Entities.Expense;
@@ -39,6 +39,10 @@ namespace SmartMart.Infrastructure.Data
         // ── PURCHASE ──────────────────────────────────────────
         public DbSet<Purchase> Purchases => Set<Purchase>();
         public DbSet<PurchaseDetail> PurchaseDetails => Set<PurchaseDetail>();
+        public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+        public DbSet<PurchaseReturn> PurchaseReturns => Set<PurchaseReturn>();
+        public DbSet<PurchaseReturnDetail> PurchaseReturnDetails => Set<PurchaseReturnDetail>();
+        public DbSet<PurchaseReturnHistory> PurchaseReturnHistories => Set<PurchaseReturnHistory>();
 
         // ── SALES ─────────────────────────────────────────────
         public DbSet<Sale> Sales => Set<Sale>();
@@ -218,6 +222,40 @@ namespace SmartMart.Infrastructure.Data
                  .HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             });
 
+            b.Entity<SupplierPayment>(e =>
+            {
+                e.HasKey(x => x.SupplierPaymentId);
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Purchase).WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.SetNull);
+            });
+
+            b.Entity<PurchaseReturn>(e =>
+            {
+                e.HasKey(x => x.PurchaseReturnId);
+                e.HasIndex(x => x.ReturnNumber).IsUnique();
+                e.Property(x => x.TotalReturnAmount).HasPrecision(18, 2);
+                e.Property(x => x.RefundAmount).HasPrecision(18, 2);
+                e.HasOne(x => x.Purchase).WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            b.Entity<PurchaseReturnDetail>(e =>
+            {
+                e.HasKey(x => x.PurchaseReturnDetailId);
+                e.Property(x => x.UnitCost).HasPrecision(18, 4);
+                e.Property(x => x.ReturnAmount).HasPrecision(18, 2);
+                e.HasOne(x => x.PurchaseReturn).WithMany(pr => pr.Details).HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            b.Entity<PurchaseReturnHistory>(e =>
+            {
+                e.HasKey(x => x.PurchaseReturnHistoryId);
+                e.Property(x => x.AmountChanged).HasPrecision(18, 2);
+                e.HasOne(x => x.PurchaseReturn).WithMany(pr => pr.Histories).HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);
+            });
+
             // ══════════════════════════════════════════════════
             //  SALES MODULE
             // ══════════════════════════════════════════════════
@@ -296,6 +334,40 @@ namespace SmartMart.Infrastructure.Data
 
                 e.HasOne(x => x.Product).WithMany()
                  .HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            b.Entity<SupplierPayment>(e =>
+            {
+                e.HasKey(x => x.SupplierPaymentId);
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Purchase).WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.SetNull);
+            });
+
+            b.Entity<PurchaseReturn>(e =>
+            {
+                e.HasKey(x => x.PurchaseReturnId);
+                e.HasIndex(x => x.ReturnNumber).IsUnique();
+                e.Property(x => x.TotalReturnAmount).HasPrecision(18, 2);
+                e.Property(x => x.RefundAmount).HasPrecision(18, 2);
+                e.HasOne(x => x.Purchase).WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            b.Entity<PurchaseReturnDetail>(e =>
+            {
+                e.HasKey(x => x.PurchaseReturnDetailId);
+                e.Property(x => x.UnitCost).HasPrecision(18, 4);
+                e.Property(x => x.ReturnAmount).HasPrecision(18, 2);
+                e.HasOne(x => x.PurchaseReturn).WithMany(pr => pr.Details).HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            b.Entity<PurchaseReturnHistory>(e =>
+            {
+                e.HasKey(x => x.PurchaseReturnHistoryId);
+                e.Property(x => x.AmountChanged).HasPrecision(18, 2);
+                e.HasOne(x => x.PurchaseReturn).WithMany(pr => pr.Histories).HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);
             });
 
             // ══════════════════════════════════════════════════

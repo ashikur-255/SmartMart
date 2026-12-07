@@ -1,4 +1,4 @@
-﻿using SmartMart.Application.Common;
+using SmartMart.Application.Common;
 using SmartMart.Application.DTOs.Purchase;
 using System;
 using System.Collections.Generic;
@@ -13,6 +13,8 @@ namespace SmartMart.Application.Interfaces.Purchase
         Task<ApiResponse<List<PurchaseListDto>>> GetAllAsync();
         Task<ApiResponse<PurchaseDto>> GetByIdAsync(int id);
         Task<ApiResponse<PurchaseDto>> CreateAsync(CreatePurchaseDto dto);
+        Task<ApiResponse<bool>> CancelPurchaseAsync(int id);
         Task<ApiResponse<bool>> PaySupplierDueAsync(SupplierPaymentDto dto);
+        Task<ApiResponse<List<SupplierPaymentLogDto>>> GetPaymentHistoryAsync(int? purchaseId = null);
     }
 }

@@ -60,6 +60,89 @@ static async Task SeedAdminUserAsync(WebApplication app)
     }
     await db.SaveChangesAsync(); // সব Role একসাথে সেভ করুন
 
+    // ── Ensure PurchaseReturn & SupplierPayment tables exist (idempotent) ──
+    await db.Database.ExecuteSqlRawAsync(@"
+        IF OBJECT_ID(N'[dbo].[SupplierPayments]', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [dbo].[SupplierPayments] (
+                [SupplierPaymentId] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                [SupplierId] INT NOT NULL,
+                [PurchaseId] INT NULL,
+                [Amount] DECIMAL(18,2) NOT NULL,
+                [PaymentMethod] INT NOT NULL DEFAULT 1,
+                [TransactionRef] NVARCHAR(200) NULL,
+                [Note] NVARCHAR(500) NULL,
+                [PaymentDate] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                [CreatedBy] NVARCHAR(150) NOT NULL DEFAULT 'System',
+                CONSTRAINT [FK_SupplierPayments_Suppliers] FOREIGN KEY ([SupplierId]) REFERENCES [dbo].[Suppliers]([SupplierId]),
+                CONSTRAINT [FK_SupplierPayments_Purchases] FOREIGN KEY ([PurchaseId]) REFERENCES [dbo].[Purchases]([PurchaseId])
+            );
+            INSERT INTO [dbo].[SupplierPayments] ([SupplierId], [PurchaseId], [Amount], [PaymentMethod], [Note], [PaymentDate], [CreatedBy])
+            SELECT [SupplierId], [PurchaseId], [PaidAmount], 1, N'Initial purchase payment', [PurchaseDate], N'System'
+            FROM [dbo].[Purchases] WHERE [PaidAmount] > 0;
+        END
+
+        IF OBJECT_ID(N'[dbo].[PurchaseReturns]', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [dbo].[PurchaseReturns] (
+                [PurchaseReturnId] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                [ReturnNumber] NVARCHAR(100) NOT NULL UNIQUE,
+                [PurchaseId] INT NOT NULL,
+                [SupplierId] INT NOT NULL,
+                [ReturnDate] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                [ReturnType] INT NOT NULL DEFAULT 1,
+                [Status] INT NOT NULL DEFAULT 0,
+                [TotalReturnAmount] DECIMAL(18,2) NOT NULL,
+                [RefundAmount] DECIMAL(18,2) NULL,
+                [RefundMethod] INT NOT NULL DEFAULT 0,
+                [RefundDate] DATETIME2 NULL,
+                [RefundTransactionId] NVARCHAR(200) NULL,
+                [IsRefundProcessed] BIT NOT NULL DEFAULT 0,
+                [ReasonNote] NVARCHAR(500) NULL,
+                [SupplierNote] NVARCHAR(500) NULL,
+                [IsDeleted] BIT NOT NULL DEFAULT 0,
+                [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                CONSTRAINT [FK_PurchaseReturns_Purchases] FOREIGN KEY ([PurchaseId]) REFERENCES [dbo].[Purchases]([PurchaseId]),
+                CONSTRAINT [FK_PurchaseReturns_Suppliers] FOREIGN KEY ([SupplierId]) REFERENCES [dbo].[Suppliers]([SupplierId])
+            );
+        END
+
+        IF OBJECT_ID(N'[dbo].[PurchaseReturnDetails]', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [dbo].[PurchaseReturnDetails] (
+                [PurchaseReturnDetailId] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                [PurchaseReturnId] INT NOT NULL,
+                [ProductId] INT NOT NULL,
+                [ReturnQuantity] INT NOT NULL,
+                [UnitCost] DECIMAL(18,4) NOT NULL,
+                [ReturnAmount] DECIMAL(18,2) NOT NULL,
+                [Reason] INT NOT NULL DEFAULT 0,
+                [ReasonNote] NVARCHAR(500) NULL,
+                [Condition] INT NOT NULL DEFAULT 0,
+                [IsStockReduced] BIT NOT NULL DEFAULT 0,
+                CONSTRAINT [FK_PurchaseReturnDetails_PurchaseReturns] FOREIGN KEY ([PurchaseReturnId]) REFERENCES [dbo].[PurchaseReturns]([PurchaseReturnId]) ON DELETE CASCADE,
+                CONSTRAINT [FK_PurchaseReturnDetails_Products] FOREIGN KEY ([ProductId]) REFERENCES [dbo].[Products]([ProductId])
+            );
+        END
+
+        IF OBJECT_ID(N'[dbo].[PurchaseReturnHistories]', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [dbo].[PurchaseReturnHistories] (
+                [PurchaseReturnHistoryId] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                [PurchaseReturnId] INT NOT NULL,
+                [PreviousStatus] INT NOT NULL,
+                [PreviousStatusDisplay] NVARCHAR(50) NOT NULL,
+                [NewStatus] INT NOT NULL,
+                [NewStatusDisplay] NVARCHAR(50) NOT NULL,
+                [Note] NVARCHAR(500) NULL,
+                [AmountChanged] DECIMAL(18,2) NULL,
+                [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                [CreatedBy] NVARCHAR(150) NOT NULL DEFAULT 'System',
+                CONSTRAINT [FK_PurchaseReturnHistories_PurchaseReturns] FOREIGN KEY ([PurchaseReturnId]) REFERENCES [dbo].[PurchaseReturns]([PurchaseReturnId]) ON DELETE CASCADE
+            );
+        END
+    ");
+
     // ── ২. Admin User তৈরি করা ──
     var adminExists = await db.ApplicationUsers.AnyAsync(u => u.UserName == "admin");
     if (adminExists) return; // Admin থাকলে আর কিছু করবেন না

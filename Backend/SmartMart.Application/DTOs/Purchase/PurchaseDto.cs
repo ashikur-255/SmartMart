@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -21,5 +21,6 @@ namespace SmartMart.Application.DTOs.Purchase
         public decimal DueAmount { get; set; }
         public PurchaseStatus Status { get; set; }
         public List<PurchaseItemDto> Items { get; set; } = new();
+        public List<SupplierPaymentLogDto> Payments { get; set; } = new();
     }
 }

@@ -15,6 +15,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { MasterService } from '../../../core/services/master.service';
 import { ProductService } from '../../../core/services/product.service';
 import { PurchaseService } from '../../../core/services/purchase.service';
@@ -78,6 +79,7 @@ export class PurchaseFormComponent implements OnInit {
     private masterSvc: MasterService,
     private productSvc: ProductService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     private router: Router
   ) {}
 
@@ -287,25 +289,38 @@ export class PurchaseFormComponent implements OnInit {
       next: r => {
         this.saving = false;
         if (r.success) {
-          this.toast.success(`✅ Purchase completed! Invoice: ${r.data.purchaseNo}`);
+          this.toast.success(`Purchase completed! PO: ${r.data.purchaseNo}`);
           this.router.navigate(['/purchase']);
         } else {
           this.toast.error(r.message || 'Purchase failed.');
         }
       },
-      error: () => {
+      error: err => {
         this.saving = false;
-        this.toast.error('Something went wrong. Please try again.');
+        this.toast.error(err?.error?.message || err?.message || 'Failed to complete purchase. Please try again.');
       }
     });
   }
 
+  setFullPaid(): void {
+    this.paidAmount = this.grandTotal;
+  }
+
+  setZeroPaid(): void {
+    this.paidAmount = 0;
+  }
+
   // ─── Cancel ─────────────────────────────────────────────
-  cancel(): void {
+  async cancel(): Promise<void> {
     if (this.items.length > 0) {
-      if (!confirm('You have items in the cart. Are you sure you want to leave?')) {
-        return;
-      }
+      const ok = await this.confirmService.ask({
+        title: 'Discard Purchase Draft?',
+        message: 'You have items in your purchase cart. Leaving will discard this draft.',
+        confirmText: 'Discard',
+        cancelText: 'Keep Editing',
+        type: 'warning'
+      });
+      if (!ok) return;
     }
     this.router.navigate(['/purchase']);
   }

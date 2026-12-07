@@ -3,7 +3,7 @@
 import { Component, OnInit, Input, ViewChild, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -49,6 +49,9 @@ import { ToastService } from '../../core/services/toast.service';
         </div>
         <div class="header-right">
           <span class="count-badge">{{ totalCount }} payments</span>
+          <button mat-stroked-button (click)="goBack()">
+            <mat-icon>arrow_back</mat-icon> Back
+          </button>
           <button mat-raised-button class="btn-primary" (click)="loadPayments()" [disabled]="loading">
             <mat-icon>refresh</mat-icon> Refresh
           </button>
@@ -80,21 +83,21 @@ import { ToastService } from '../../core/services/toast.service';
       <!-- Filter Bar -->
       <div class="filter-bar">
         <div class="filter-row">
-          <mat-form-field appearance="outline" class="filter-search">
+          <mat-form-field appearance="outline" class="filter-search" subscriptSizing="dynamic">
             <mat-label>Search</mat-label>
-            <input matInput (keyup)="applyFilter($event)" placeholder="Search by transaction or note">
+            <input matInput [(ngModel)]="searchTerm" (input)="applyCombinedFilter()" placeholder="Search by PO #, supplier, ref, or note">
             <mat-icon matSuffix>search</mat-icon>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-status">
+          <mat-form-field appearance="outline" class="filter-status" subscriptSizing="dynamic">
             <mat-label>Payment Method</mat-label>
-            <mat-select [(value)]="methodFilter" (selectionChange)="filterByMethod()">
+            <mat-select [(value)]="methodFilter" (selectionChange)="applyCombinedFilter()">
               <mat-option value="all">All Methods</mat-option>
-              <mat-option value="0">Cash</mat-option>
-              <mat-option value="1">Bkash</mat-option>
-              <mat-option value="2">Nagad</mat-option>
-              <mat-option value="3">Rocket</mat-option>
-              <mat-option value="4">Bank Transfer</mat-option>
+              <mat-option value="1">Cash</mat-option>
+              <mat-option value="2">Card</mat-option>
+              <mat-option value="3">bKash</mat-option>
+              <mat-option value="4">Nagad</mat-option>
+              <mat-option value="5">Rocket</mat-option>
             </mat-select>
           </mat-form-field>
 
@@ -495,6 +498,19 @@ import { ToastService } from '../../core/services/toast.service';
       ::ng-deep .modern-table th.mat-header-cell { font-size: 9px !important; padding: 8px 10px !important; }
       ::ng-deep .modern-table td.mat-cell { padding: 8px 10px !important; font-size: 11px; }
     }
+
+    :host-context(.dark-mode) .page-wrapper { background: #0f172a; }
+    :host-context(.dark-mode) .page-header,
+    :host-context(.dark-mode) .stat-card,
+    :host-context(.dark-mode) .filter-bar,
+    :host-context(.dark-mode) .table-wrap,
+    :host-context(.dark-mode) .loading-state {
+      background: #1e293b !important; border-color: #334155 !important; color: #e2e8f0 !important;
+    }
+    :host-context(.dark-mode) .header-left h2,
+    :host-context(.dark-mode) .stat-value { color: #f8fafc !important; }
+    :host-context(.dark-mode) .header-subtitle,
+    :host-context(.dark-mode) .stat-label { color: #94a3b8 !important; }
   `]
 })
 export class PaymentHistoryComponent implements OnInit, AfterViewInit {
@@ -502,101 +518,93 @@ export class PaymentHistoryComponent implements OnInit, AfterViewInit {
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
+  allPayments: any[] = [];
   dataSource = new MatTableDataSource<any>([]);
   displayedColumns = ['purchaseNo', 'supplierName', 'paymentDate', 'amount', 'paymentMethod', 'transactionRef', 'note'];
 
   loading = false;
   totalCount = 0;
   totalAmount = 0;
+  searchTerm = '';
   methodFilter = 'all';
 
   constructor(
     private purchaseService: PurchaseService,
     private toast: ToastService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
-    console.log('🔄 PaymentHistoryComponent initialized');
-    console.log('📌 Purchase ID:', this.purchaseId);
+    const paramId = this.route.snapshot.params['purchaseId'];
+    if (paramId && !this.purchaseId) {
+      this.purchaseId = Number(paramId);
+    }
     this.loadPayments();
   }
 
   ngAfterViewInit(): void {
     this.dataSource.paginator = this.paginator;
     this.dataSource.sort = this.sort;
-    console.log('✅ View initialized');
   }
 
   loadPayments(): void {
     this.loading = true;
-    console.log('🔄 Loading payment history...');
-    
     this.purchaseService.getPaymentHistory(this.purchaseId).subscribe({
       next: (res: any) => {
         this.loading = false;
-        console.log('📦 Full Response:', res);
-        
         if (res?.success) {
-          const data = res.data || [];
-          console.log('💰 Payment Data:', data);
-          console.log('📊 Total Payments:', data.length);
-          
-          this.dataSource.data = data;
-          this.totalCount = data.length;
-          this.totalAmount = data.reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
-          
-          if (data.length === 0) {
-            this.toast.info('No payments found');
-          } else {
-            this.toast.success(`${data.length} payment(s) found`);
-          }
+          this.allPayments = res.data || [];
+          this.totalCount = this.allPayments.length;
+          this.totalAmount = this.allPayments.reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
+          this.applyCombinedFilter();
         } else {
-          console.error('❌ API Error:', res);
-          this.toast.error(res?.message || 'Failed to load payment history');
+          this.toast.error(res?.message || 'Failed to load payment history.');
         }
       },
       error: (err) => {
         this.loading = false;
-        console.error('❌ HTTP Error:', err);
-        this.toast.error('Failed to load payment history');
+        this.toast.error(err?.error?.message || err?.message || 'Failed to load payment history.');
       }
     });
   }
 
-  applyFilter(event: Event): void {
-    const filterValue = (event.target as HTMLInputElement).value;
-    this.dataSource.filter = filterValue.trim().toLowerCase();
-    if (this.dataSource.paginator) {
-      this.dataSource.paginator.firstPage();
-    }
-  }
+  applyCombinedFilter(): void {
+    const kw = this.searchTerm.trim().toLowerCase();
+    const filtered = this.allPayments.filter(p => {
+      const matchSearch = !kw ||
+        (p.purchaseNo || '').toLowerCase().includes(kw) ||
+        (p.supplierName || '').toLowerCase().includes(kw) ||
+        (p.transactionRef || '').toLowerCase().includes(kw) ||
+        (p.note || '').toLowerCase().includes(kw);
 
-  filterByMethod(): void {
-    if (this.methodFilter === 'all') {
-      this.dataSource.filter = '';
-    } else {
-      this.dataSource.filter = `method:${this.methodFilter}`;
-    }
+      const matchMethod = this.methodFilter === 'all' || String(p.paymentMethod) === this.methodFilter;
+      return matchSearch && matchMethod;
+    });
+
+    this.dataSource.data = filtered;
     if (this.dataSource.paginator) {
       this.dataSource.paginator.firstPage();
     }
   }
 
   clearFilters(): void {
+    this.searchTerm = '';
     this.methodFilter = 'all';
-    this.dataSource.filter = '';
+    this.applyCombinedFilter();
   }
 
   getMethodLabel(method: number): string {
     const labels: { [key: number]: string } = {
       0: 'Cash',
-      1: 'Bkash',
-      2: 'Nagad',
-      3: 'Rocket',
-      4: 'Bank Transfer'
+      1: 'Cash',
+      2: 'Card',
+      3: 'bKash',
+      4: 'Nagad',
+      5: 'Rocket',
+      6: 'Credit'
     };
-    return labels[method] || 'Unknown';
+    return labels[method] || 'Cash';
   }
 
   getMethodColor(method: number): string {

@@ -19,6 +19,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { PurchaseService } from '../../../core/services/purchase.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { PurchaseReturnHistory } from '../../../models/purchase.model';
 
 @Component({
@@ -353,6 +354,26 @@ import { PurchaseReturnHistory } from '../../../models/purchase.model';
       .refund-actions { flex-direction: column; align-items: stretch; }
       .refund-amount-field { width: 100%; }
     }
+
+    :host-context(.dark-mode) .page-wrapper { background: #0f172a; }
+    :host-context(.dark-mode) .loading-container,
+    :host-context(.dark-mode) .page-header,
+    :host-context(.dark-mode) .info-card,
+    :host-context(.dark-mode) .section-card,
+    :host-context(.dark-mode) .action-group,
+    :host-context(.dark-mode) .not-found {
+      background: #1e293b !important; border: 1px solid #334155 !important; color: #e2e8f0 !important;
+    }
+    :host-context(.dark-mode) .header-left h2,
+    :host-context(.dark-mode) .info-value,
+    :host-context(.dark-mode) .section-header h3,
+    :host-context(.dark-mode) .status-text,
+    :host-context(.dark-mode) .not-found h3 { color: #f8fafc !important; }
+    :host-context(.dark-mode) .subtitle,
+    :host-context(.dark-mode) .info-label,
+    :host-context(.dark-mode) .timeline-note,
+    :host-context(.dark-mode) .timeline-date { color: #94a3b8 !important; }
+    :host-context(.dark-mode) .timeline-content { background: #0f172a !important; }
   `]
 })
 export class PurchaseReturnDetailComponent implements OnInit {
@@ -368,11 +389,12 @@ export class PurchaseReturnDetailComponent implements OnInit {
     private router: Router,
     private purchaseService: PurchaseService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     private dialog: MatDialog
   ) {}
 
   ngOnInit(): void {
-    const id = this.route.snapshot.params['id'];
+    const id = Number(this.route.snapshot.params['id']);
     if (id) {
       this.loadReturn(id);
     }
@@ -386,17 +408,24 @@ export class PurchaseReturnDetailComponent implements OnInit {
         if (res?.success) {
           this.returnData = res.data;
           this.refundAmount = this.returnData.totalReturnAmount || 0;
-          this.historyItems = this.returnData.history || [];
-          
-          // Debug
-          console.log('📜 History Items:', this.historyItems);
+          this.loadHistory(id);
         } else {
-          this.toast.error(res?.message || 'Return not found');
+          this.toast.error(res?.message || 'Return not found.');
         }
       },
       error: () => {
         this.loading = false;
-        this.toast.error('Failed to load return details');
+        this.toast.error('Failed to load return details.');
+      }
+    });
+  }
+
+  loadHistory(id: number): void {
+    this.purchaseService.getReturnHistory(id).subscribe({
+      next: (res: any) => {
+        if (res?.success) {
+          this.historyItems = res.data || [];
+        }
       }
     });
   }
@@ -479,14 +508,21 @@ export class PurchaseReturnDetailComponent implements OnInit {
 
   // ─── Actions ─────────────────────────────────────────────────
 
-  updateStatus(status: number): void {
+  async updateStatus(status: number): Promise<void> {
     const statusLabels: { [key: number]: string } = {
       1: 'approve',
       2: 'reject',
       3: 'cancel'
     };
     const action = statusLabels[status];
-    if (!confirm(`Are you sure you want to ${action} this return?`)) return;
+    const ok = await this.confirmService.ask({
+      title: `${action.charAt(0).toUpperCase() + action.slice(1)} Return?`,
+      message: `Are you sure you want to ${action} this purchase return?`,
+      confirmText: action.charAt(0).toUpperCase() + action.slice(1),
+      cancelText: 'Cancel',
+      type: status === 1 ? 'info' : 'warning'
+    });
+    if (!ok) return;
 
     this.purchaseService.updateReturnStatus(this.returnData.purchaseReturnId, status).subscribe({
       next: (res: any) => {
@@ -494,25 +530,32 @@ export class PurchaseReturnDetailComponent implements OnInit {
           this.toast.success(`Return ${action}d successfully!`);
           this.loadReturn(this.returnData.purchaseReturnId);
         } else {
-          this.toast.error(res?.message || 'Failed to update status');
+          this.toast.error(res?.message || 'Failed to update status.');
         }
       },
-      error: () => this.toast.error('Failed to update status')
+      error: err => this.toast.error(err?.error?.message || err?.message || 'Failed to update status.')
     });
   }
 
-  processRefund(): void {
+  async processRefund(): Promise<void> {
     if (!this.refundAmount || this.refundAmount <= 0) {
-      this.toast.warning('Please enter a valid refund amount');
+      this.toast.warning('Please enter a valid refund amount.');
       return;
     }
 
     if (this.refundAmount > this.returnData.totalReturnAmount) {
-      this.toast.warning(`Refund amount cannot exceed ${this.returnData.totalReturnAmount}`);
+      this.toast.warning(`Refund amount cannot exceed ৳${this.returnData.totalReturnAmount}.`);
       return;
     }
 
-    if (!confirm(`Process refund of ৳${this.refundAmount} for this return?`)) return;
+    const ok = await this.confirmService.ask({
+      title: 'Process Refund?',
+      message: `Confirm supplier refund of ৳${this.refundAmount} for ${this.returnData.returnNumber}?`,
+      confirmText: 'Process Refund',
+      cancelText: 'Cancel',
+      type: 'success'
+    });
+    if (!ok) return;
 
     this.purchaseService.processReturnRefund(this.returnData.purchaseReturnId).subscribe({
       next: (res: any) => {
@@ -520,42 +563,56 @@ export class PurchaseReturnDetailComponent implements OnInit {
           this.toast.success('Refund processed successfully!');
           this.loadReturn(this.returnData.purchaseReturnId);
         } else {
-          this.toast.error(res?.message || 'Failed to process refund');
+          this.toast.error(res?.message || 'Failed to process refund.');
         }
       },
-      error: () => this.toast.error('Failed to process refund')
+      error: err => this.toast.error(err?.error?.message || err?.message || 'Failed to process refund.')
     });
   }
 
-  deleteReturn(): void {
-    if (!confirm('Are you sure you want to delete this return?')) return;
+  async deleteReturn(): Promise<void> {
+    const ok = await this.confirmService.ask({
+      title: 'Delete Purchase Return?',
+      message: 'Are you sure you want to delete this return record?',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      type: 'danger'
+    });
+    if (!ok) return;
 
     this.purchaseService.deleteReturn(this.returnData.purchaseReturnId).subscribe({
       next: (res: any) => {
         if (res?.success) {
-          this.toast.success('Return deleted successfully');
+          this.toast.success('Return deleted successfully.');
           this.router.navigate(['/purchase-return']);
         } else {
-          this.toast.error(res?.message || 'Failed to delete return');
+          this.toast.error(res?.message || 'Failed to delete return.');
         }
       },
-      error: () => this.toast.error('Failed to delete return')
+      error: err => this.toast.error(err?.error?.message || err?.message || 'Failed to delete return.')
     });
   }
 
-  restoreReturn(): void {
-    if (!confirm('Are you sure you want to restore this return?')) return;
+  async restoreReturn(): Promise<void> {
+    const ok = await this.confirmService.ask({
+      title: 'Restore Purchase Return?',
+      message: 'Restore this deleted purchase return record?',
+      confirmText: 'Restore',
+      cancelText: 'Cancel',
+      type: 'info'
+    });
+    if (!ok) return;
 
     this.purchaseService.restoreReturn(this.returnData.purchaseReturnId).subscribe({
       next: (res: any) => {
         if (res?.success) {
-          this.toast.success('Return restored successfully');
+          this.toast.success('Return restored successfully.');
           this.loadReturn(this.returnData.purchaseReturnId);
         } else {
-          this.toast.error(res?.message || 'Failed to restore return');
+          this.toast.error(res?.message || 'Failed to restore return.');
         }
       },
-      error: () => this.toast.error('Failed to restore return')
+      error: err => this.toast.error(err?.error?.message || err?.message || 'Failed to restore return.')
     });
   }
 

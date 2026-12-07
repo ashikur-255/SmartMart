@@ -56,11 +56,30 @@ namespace SmartMart.Infrastructure.Services.Purchase
 
             if (p == null) return ApiResponse<PurchaseDto>.Fail("Purchase record not found.");
 
-            // প্রতিটা PurchaseDetail এর সাথে যুক্ত batch খুঁজে আনছি (BatchNo দেখানোর জন্য)
             var batchMap = await _db.ProductBatches
                 .Where(b => b.PurchaseDetailId != null &&
                        p.PurchaseDetails.Select(d => d.PurchaseDetailId).Contains(b.PurchaseDetailId!.Value))
                 .ToDictionaryAsync(b => b.PurchaseDetailId!.Value, b => b.BatchNo);
+
+            var payments = await _db.SupplierPayments.AsNoTracking()
+                .Include(sp => sp.Supplier)
+                .Where(sp => sp.PurchaseId == id)
+                .OrderByDescending(sp => sp.PaymentDate)
+                .Select(sp => new SupplierPaymentLogDto
+                {
+                    SupplierPaymentId = sp.SupplierPaymentId,
+                    SupplierId = sp.SupplierId,
+                    SupplierName = sp.Supplier.SupplierName,
+                    PurchaseId = sp.PurchaseId,
+                    PurchaseNo = p.PurchaseNo,
+                    Amount = sp.Amount,
+                    PaymentMethod = sp.PaymentMethod,
+                    TransactionRef = sp.TransactionRef,
+                    Note = sp.Note,
+                    PaymentDate = sp.PaymentDate,
+                    CreatedBy = sp.CreatedBy
+                })
+                .ToListAsync();
 
             return ApiResponse<PurchaseDto>.Ok(new PurchaseDto
             {
@@ -83,7 +102,8 @@ namespace SmartMart.Infrastructure.Services.Purchase
                     UnitCost = d.UnitCost,
                     LineTotal = d.LineTotal,
                     BatchNo = batchMap.GetValueOrDefault(d.PurchaseDetailId)
-                }).ToList()
+                }).ToList(),
+                Payments = payments
             });
         }
 
@@ -212,8 +232,22 @@ namespace SmartMart.Infrastructure.Services.Purchase
                 // ── Supplier Due আপডেট ────────────────────
                 supplier.CurrentDue += dueAmount;
 
+                if (paidAmount > 0)
+                {
+                    _db.SupplierPayments.Add(new SupplierPayment
+                    {
+                        SupplierId = dto.SupplierId,
+                        PurchaseId = purchase.PurchaseId,
+                        Amount = paidAmount,
+                        PaymentMethod = PaymentMethod.Cash,
+                        Note = $"Initial payment for {purchase.PurchaseNo}",
+                        PaymentDate = DateTime.UtcNow,
+                        CreatedBy = "Admin"
+                    });
+                }
+
                 await _db.SaveChangesAsync();
-                await transaction.CommitAsync();   // ✅ সব ঠিক থাকলে commit
+                await transaction.CommitAsync();
 
                 return await GetByIdAsync(purchase.PurchaseId);
             }
@@ -252,6 +286,18 @@ namespace SmartMart.Infrastructure.Services.Purchase
                     }
                 }
 
+                _db.SupplierPayments.Add(new SupplierPayment
+                {
+                    SupplierId = dto.SupplierId,
+                    PurchaseId = dto.PurchaseId,
+                    Amount = dto.Amount,
+                    PaymentMethod = dto.PaymentMethod,
+                    TransactionRef = dto.TransactionRef,
+                    Note = dto.PurchaseId.HasValue ? $"Due payment for Purchase #{dto.PurchaseId.Value}" : "Supplier due payment",
+                    PaymentDate = DateTime.UtcNow,
+                    CreatedBy = "Admin"
+                });
+
                 await _db.SaveChangesAsync();
                 await transaction.CommitAsync();
 
@@ -262,6 +308,102 @@ namespace SmartMart.Infrastructure.Services.Purchase
                 await transaction.RollbackAsync();
                 return ApiResponse<bool>.Fail("Failed to complete payment.");
             }
+        }
+
+        public async Task<ApiResponse<bool>> CancelPurchaseAsync(int id)
+        {
+            var purchase = await _db.Purchases
+                .Include(p => p.PurchaseDetails)
+                .Include(p => p.Supplier)
+                .FirstOrDefaultAsync(p => p.PurchaseId == id);
+
+            if (purchase == null) return ApiResponse<bool>.Fail("Purchase record not found.");
+            if (purchase.Status == PurchaseStatus.Cancelled)
+                return ApiResponse<bool>.Fail("This purchase has already been cancelled.");
+
+            using var transaction = await _db.Database.BeginTransactionAsync();
+            try
+            {
+                var detailIds = purchase.PurchaseDetails.Select(d => d.PurchaseDetailId).ToList();
+                var batches = await _db.ProductBatches
+                    .Where(b => b.PurchaseDetailId != null && detailIds.Contains(b.PurchaseDetailId.Value))
+                    .ToListAsync();
+
+                foreach (var detail in purchase.PurchaseDetails)
+                {
+                    var batch = batches.FirstOrDefault(b => b.PurchaseDetailId == detail.PurchaseDetailId);
+                    var qtyToRevert = batch != null ? Math.Min(batch.RemainingQty, detail.Quantity) : detail.Quantity;
+
+                    if (batch != null)
+                        batch.RemainingQty = Math.Max(0, batch.RemainingQty - qtyToRevert);
+
+                    var product = await _db.Products.FindAsync(detail.ProductId);
+                    if (product != null && qtyToRevert > 0)
+                    {
+                        product.CurrentStockQty = Math.Max(0, product.CurrentStockQty - qtyToRevert);
+                        _db.StockAdjustments.Add(new StockAdjustment
+                        {
+                            ProductId = detail.ProductId,
+                            AdjustmentNo = await GenerateAdjustmentNoAsync(),
+                            AdjustmentDate = DateTime.UtcNow,
+                            AdjustmentType = AdjustmentType.Correction,
+                            Quantity = -qtyToRevert,
+                            StockAfter = product.CurrentStockQty,
+                            ReferenceType = "PurchaseCancel",
+                            ReferenceId = purchase.PurchaseId,
+                            Reason = "Purchase Cancelled",
+                            Note = $"PO: {purchase.PurchaseNo}"
+                        });
+                    }
+                }
+
+                if (purchase.Supplier != null && purchase.DueAmount > 0)
+                {
+                    purchase.Supplier.CurrentDue = Math.Max(0, purchase.Supplier.CurrentDue - purchase.DueAmount);
+                    purchase.DueAmount = 0;
+                }
+
+                purchase.Status = PurchaseStatus.Cancelled;
+                await _db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return ApiResponse<bool>.Ok(true, "Purchase cancelled successfully.");
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<bool>.Fail("Failed to cancel purchase.");
+            }
+        }
+
+        public async Task<ApiResponse<List<SupplierPaymentLogDto>>> GetPaymentHistoryAsync(int? purchaseId = null)
+        {
+            var query = _db.SupplierPayments.AsNoTracking()
+                .Include(sp => sp.Supplier)
+                .Include(sp => sp.Purchase)
+                .AsQueryable();
+
+            if (purchaseId.HasValue)
+                query = query.Where(sp => sp.PurchaseId == purchaseId.Value);
+
+            var list = await query
+                .OrderByDescending(sp => sp.PaymentDate)
+                .Select(sp => new SupplierPaymentLogDto
+                {
+                    SupplierPaymentId = sp.SupplierPaymentId,
+                    SupplierId = sp.SupplierId,
+                    SupplierName = sp.Supplier.SupplierName,
+                    PurchaseId = sp.PurchaseId,
+                    PurchaseNo = sp.Purchase != null ? sp.Purchase.PurchaseNo : null,
+                    Amount = sp.Amount,
+                    PaymentMethod = sp.PaymentMethod,
+                    TransactionRef = sp.TransactionRef,
+                    Note = sp.Note,
+                    PaymentDate = sp.PaymentDate,
+                    CreatedBy = sp.CreatedBy
+                })
+                .ToListAsync();
+
+            return ApiResponse<List<SupplierPaymentLogDto>>.Ok(list);
         }
 
         // ════════════════════════════════════════════════

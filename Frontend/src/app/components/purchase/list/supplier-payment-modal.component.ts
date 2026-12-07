@@ -17,6 +17,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { PurchaseService } from '../../../core/services/purchase.service';
 import { MasterService } from '../../../core/services/master.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 @Component({
   selector: 'app-supplier-payment-modal',
@@ -741,6 +742,7 @@ export class SupplierPaymentModalComponent implements OnInit {
     private purchaseSvc: PurchaseService,
     private masterService: MasterService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     public dialogRef: MatDialogRef<SupplierPaymentModalComponent>,
     @Inject(MAT_DIALOG_DATA) public data: { purchase: any }
   ) {
@@ -897,11 +899,16 @@ export class SupplierPaymentModalComponent implements OnInit {
     });
   }
 
-  cancel(): void {
+  async cancel(): Promise<void> {
     if (this.amount > 0 && this.amount < this.dueAmount) {
-      if (confirm('Are you sure you want to cancel? The payment will not be saved.')) {
-        this.dialogRef.close(false);
-      }
+      const ok = await this.confirmService.ask({
+        title: 'Discard Payment?',
+        message: 'Are you sure you want to close? The payment will not be saved.',
+        confirmText: 'Discard',
+        cancelText: 'Keep Editing',
+        type: 'warning'
+      });
+      if (ok) this.dialogRef.close(false);
     } else {
       this.dialogRef.close(false);
     }

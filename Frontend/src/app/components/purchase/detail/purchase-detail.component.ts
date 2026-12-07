@@ -20,6 +20,7 @@ import { MatSelectModule } from '@angular/material/select';
 
 import { PurchaseService } from '../../../core/services/purchase.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { SupplierPaymentModalComponent } from '../list/supplier-payment-modal.component';
 
 @Component({
@@ -58,11 +59,11 @@ import { SupplierPaymentModalComponent } from '../list/supplier-payment-modal.co
             <span class="status-badge" [class]="getStatusClass(purchaseData.status)">
               {{ getStatusLabel(purchaseData.status) }}
             </span>
-            <button mat-raised-button color="primary" (click)="editPurchase()" *ngIf="purchaseData.status !== 3">
-              <mat-icon>edit</mat-icon> Edit
+            <button mat-stroked-button color="primary" (click)="createReturn()" *ngIf="purchaseData.status !== 3">
+              <mat-icon>assignment_return</mat-icon> Return Items
             </button>
             <button mat-raised-button color="warn" (click)="cancelPurchase()" *ngIf="purchaseData.status !== 3">
-              <mat-icon>cancel</mat-icon> Cancel
+              <mat-icon>cancel</mat-icon> Cancel PO
             </button>
           </div>
         </div>
@@ -373,6 +374,25 @@ import { SupplierPaymentModalComponent } from '../list/supplier-payment-modal.co
       .payment-info { flex-direction: column; align-items: flex-start; }
       .payment-amount { align-self: flex-end; }
     }
+
+    :host-context(.dark-mode) .page-wrapper { background: #0f172a; }
+    :host-context(.dark-mode) .loading-container,
+    :host-context(.dark-mode) .page-header,
+    :host-context(.dark-mode) .info-card,
+    :host-context(.dark-mode) .section-card,
+    :host-context(.dark-mode) .action-group,
+    :host-context(.dark-mode) .not-found {
+      background: #1e293b !important; border: 1px solid #334155 !important; color: #e2e8f0 !important;
+    }
+    :host-context(.dark-mode) .header-left h2,
+    :host-context(.dark-mode) .info-value,
+    :host-context(.dark-mode) .section-header h3,
+    :host-context(.dark-mode) .payment-amount,
+    :host-context(.dark-mode) .not-found h3 { color: #f8fafc !important; }
+    :host-context(.dark-mode) .subtitle,
+    :host-context(.dark-mode) .info-label,
+    :host-context(.dark-mode) .payment-date { color: #94a3b8 !important; }
+    :host-context(.dark-mode) .payment-item { background: #0f172a !important; }
   `]
 })
 export class PurchaseDetailComponent implements OnInit {
@@ -388,6 +408,7 @@ export class PurchaseDetailComponent implements OnInit {
     private router: Router,
     private purchaseService: PurchaseService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     private dialog: MatDialog
   ) {}
 
@@ -447,13 +468,14 @@ export class PurchaseDetailComponent implements OnInit {
   getPaymentMethodLabel(method: number): string {
     const labels: { [key: number]: string } = {
       0: 'Cash',
-      1: 'Bkash',
-      2: 'Nagad',
-      3: 'Rocket',
-      4: 'Bank Transfer',
-      5: 'Store Credit'
+      1: 'Cash',
+      2: 'Card',
+      3: 'bKash',
+      4: 'Nagad',
+      5: 'Rocket',
+      6: 'Credit'
     };
-    return labels[method] || 'Unknown';
+    return labels[method] || 'Cash';
   }
 
   getPaymentMethodColor(method: number): string {
@@ -492,23 +514,32 @@ export class PurchaseDetailComponent implements OnInit {
     this.router.navigate(['/purchase-return']);
   }
 
-  editPurchase(): void {
-    this.router.navigate(['/purchase/edit', this.purchaseData.purchaseId]);
+  createReturn(): void {
+    this.router.navigate(['/purchase-return/new'], {
+      queryParams: { purchaseId: this.purchaseData.purchaseId }
+    });
   }
 
-  cancelPurchase(): void {
-    if (!confirm('Are you sure you want to cancel this purchase?')) return;
+  async cancelPurchase(): Promise<void> {
+    const ok = await this.confirmService.ask({
+      title: `Cancel Purchase ${this.purchaseData.purchaseNo}?`,
+      message: 'Remaining stock and supplier due for this purchase will be reverted.',
+      confirmText: 'Cancel Purchase',
+      cancelText: 'Keep Order',
+      type: 'danger'
+    });
+    if (!ok) return;
 
     this.purchaseService.cancelPurchase(this.purchaseData.purchaseId).subscribe({
       next: (res: any) => {
         if (res?.success) {
-          this.toast.success('Purchase cancelled successfully');
+          this.toast.success('Purchase cancelled successfully.');
           this.loadPurchase(this.purchaseData.purchaseId);
         } else {
-          this.toast.error(res?.message || 'Failed to cancel purchase');
+          this.toast.error(res?.message || 'Failed to cancel purchase.');
         }
       },
-      error: () => this.toast.error('Failed to cancel purchase')
+      error: err => this.toast.error(err?.error?.message || err?.message || 'Failed to cancel purchase.')
     });
   }
 
