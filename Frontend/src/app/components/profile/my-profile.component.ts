@@ -39,11 +39,11 @@ import { AddUserModalComponent } from '../users/add-user-modal.component';
   styleUrls: ['./my-profile.component.css']
 })
 export class MyProfileComponent implements OnInit {
-  
   user: LoginResponse | null = null;
   isLoading = false;
+  isSavingProfile = false;
   isAdmin = false;
-  
+
   isEditing = false;
   editProfileData: UpdateUserRequest = {
     fullName: '',
@@ -51,7 +51,7 @@ export class MyProfileComponent implements OnInit {
     phone: '',
     address: ''
   };
-  
+
   oldPassword = '';
   newPassword = '';
   confirmPassword = '';
@@ -72,8 +72,9 @@ export class MyProfileComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadUserProfile();
     this.isAdmin = this.authService.isAdmin();
+    this.loadUserProfile();
+    this.syncProfileFromServer(true);
   }
 
   loadUserProfile(): void {
@@ -88,52 +89,91 @@ export class MyProfileComponent implements OnInit {
     }
   }
 
+  syncProfileFromServer(silent = false): void {
+    const userId = this.authService.getUserId();
+    if (!userId) return;
+
+    if (!silent) this.isLoading = true;
+
+    this.authService.getUserById(userId).subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        if (res?.success && res?.data) {
+          const data = res.data;
+          const currentUser = this.authService.getCurrentUser();
+          const mergedUser: LoginResponse = {
+            ...(currentUser || ({} as LoginResponse)),
+            userId: data.userId,
+            userName: data.userName,
+            fullName: data.fullName,
+            email: data.email || '',
+            phone: data.phone || '',
+            address: data.address || '',
+            roles: data.roles || currentUser?.roles || [],
+            createdAt: data.createdAt
+          };
+          localStorage.setItem('sm_user', JSON.stringify(mergedUser));
+          this.loadUserProfile();
+          if (!silent) {
+            this.toast.success('Profile data refreshed.');
+          }
+        }
+      },
+      error: () => {
+        this.isLoading = false;
+        if (!silent) {
+          this.toast.error('Failed to refresh profile data.');
+        }
+      }
+    });
+  }
+
   toggleEdit(): void {
     if (this.isEditing) {
       this.isEditing = false;
       this.loadUserProfile();
     } else {
+      this.loadUserProfile();
       this.isEditing = true;
     }
   }
 
   canSaveProfile(): boolean {
-    if (!this.editProfileData.fullName || !this.editProfileData.email) {
+    if (!this.editProfileData.fullName?.trim() || !this.editProfileData.email?.trim()) {
       return false;
     }
-    
+
     const currentData = {
-      fullName: this.user?.fullName || '',
-      email: this.user?.email || '',
-      phone: this.user?.phone || '',
-      address: this.user?.address || ''
+      fullName: (this.user?.fullName || '').trim(),
+      email: (this.user?.email || '').trim(),
+      phone: (this.user?.phone || '').trim(),
+      address: (this.user?.address || '').trim()
     };
-    
-    return JSON.stringify(this.editProfileData) !== JSON.stringify(currentData);
+
+    const nextData = {
+      fullName: (this.editProfileData.fullName || '').trim(),
+      email: (this.editProfileData.email || '').trim(),
+      phone: (this.editProfileData.phone || '').trim(),
+      address: (this.editProfileData.address || '').trim()
+    };
+
+    return JSON.stringify(nextData) !== JSON.stringify(currentData);
   }
 
-  // ============ Add User (Admin Only) ============
-  
   openAddUser(): void {
     const ref = this.dialog.open(AddUserModalComponent, {
-      width: '500px',
-      maxWidth: '90vw',
+      width: '520px',
+      maxWidth: '94vw',
       disableClose: true,
       panelClass: 'add-user-dialog'
     });
-    
-    ref.afterClosed().subscribe(success => {
-      if (success) {
-        this.toast.success('New user added successfully!');
-      }
-    });
+
+    ref.afterClosed().subscribe(() => {});
   }
 
-  // ============ Save Profile ============
-  
   async saveProfile(): Promise<void> {
     if (!this.canSaveProfile()) {
-      this.toast.warning('No changes to save');
+      this.toast.info('No changes to save.');
       return;
     }
 
@@ -141,42 +181,51 @@ export class MyProfileComponent implements OnInit {
       title: 'Update Profile?',
       message: 'Are you sure you want to update your profile information?',
       confirmText: 'Update Profile',
+      cancelText: 'Cancel',
       type: 'info'
     });
 
     if (!confirmed) return;
 
-    this.isLoading = true;
-    
-    this.authService.updateProfile(this.editProfileData).subscribe({
+    this.isSavingProfile = true;
+
+    const payload: UpdateUserRequest = {
+      fullName: this.editProfileData.fullName.trim(),
+      email: this.editProfileData.email.trim(),
+      phone: this.editProfileData.phone?.trim() || '',
+      address: this.editProfileData.address?.trim() || ''
+    };
+
+    this.authService.updateProfile(payload).subscribe({
       next: (res: any) => {
-        this.isLoading = false;
-        if (res.success) {
+        this.isSavingProfile = false;
+        if (res?.success) {
           if (this.user) {
-            this.user.fullName = this.editProfileData.fullName;
-            this.user.email = this.editProfileData.email;
-            this.user.phone = this.editProfileData.phone;
-            this.user.address = this.editProfileData.address;
-            
+            this.user = {
+              ...this.user,
+              fullName: res.data?.fullName ?? payload.fullName,
+              email: res.data?.email ?? payload.email,
+              phone: res.data?.phone ?? payload.phone,
+              address: res.data?.address ?? payload.address
+            };
             localStorage.setItem('sm_user', JSON.stringify(this.user));
           }
-          
+
           this.toast.success('Profile updated successfully!');
           this.isEditing = false;
+          this.loadUserProfile();
         } else {
-          this.toast.error(res.message || 'Failed to update profile');
+          this.toast.error(res?.message || 'Failed to update profile.');
         }
       },
       error: (err) => {
-        this.isLoading = false;
+        this.isSavingProfile = false;
         console.error('Profile update error:', err);
-        this.toast.error(err?.error?.message || 'Failed to update profile');
+        this.toast.error(err?.error?.message || err?.message || 'Failed to update profile.');
       }
     });
   }
 
-  // ============ Change Password ============
-  
   canSubmitPassword(): boolean {
     return !!this.oldPassword &&
       this.newPassword.length >= 6 &&
@@ -192,7 +241,6 @@ export class MyProfileComponent implements OnInit {
       return;
     }
 
-    let strength = 0;
     const checks = [
       password.length >= 8,
       /[a-z]/.test(password),
@@ -201,20 +249,20 @@ export class MyProfileComponent implements OnInit {
       /[^a-zA-Z0-9]/.test(password)
     ];
 
-    strength = checks.filter(Boolean).length;
+    const strength = checks.filter(Boolean).length;
 
     if (strength <= 2) {
       this.passwordStrengthText = 'Weak';
-      this.passwordStrengthColor = '#f44336';
+      this.passwordStrengthColor = '#ef4444';
     } else if (strength === 3) {
       this.passwordStrengthText = 'Medium';
-      this.passwordStrengthColor = '#ff9800';
+      this.passwordStrengthColor = '#f59e0b';
     } else if (strength === 4) {
       this.passwordStrengthText = 'Strong';
-      this.passwordStrengthColor = '#4caf50';
+      this.passwordStrengthColor = '#22c55e';
     } else {
       this.passwordStrengthText = 'Very Strong';
-      this.passwordStrengthColor = '#2e7d32';
+      this.passwordStrengthColor = '#16a34a';
     }
 
     this.passwordStrength = strength;
@@ -227,9 +275,9 @@ export class MyProfileComponent implements OnInit {
   async changePassword(): Promise<void> {
     if (!this.canSubmitPassword()) {
       if (this.oldPassword === this.newPassword) {
-        this.toast.warning('New password must be different from old password');
+        this.toast.warning('New password must be different from your current password.');
       } else {
-        this.toast.warning('Please fill all fields correctly');
+        this.toast.warning('Please fill all password fields correctly.');
       }
       return;
     }
@@ -238,13 +286,14 @@ export class MyProfileComponent implements OnInit {
       title: 'Change Password?',
       message: 'Are you sure you want to change your password?',
       confirmText: 'Change Password',
+      cancelText: 'Cancel',
       type: 'warning'
     });
 
     if (!confirmed) return;
 
     this.isChangingPassword = true;
-    
+
     const dto: ChangePasswordRequest = {
       currentPassword: this.oldPassword,
       newPassword: this.newPassword,
@@ -254,7 +303,7 @@ export class MyProfileComponent implements OnInit {
     this.authService.changePassword(dto).subscribe({
       next: (res: any) => {
         this.isChangingPassword = false;
-        if (res.success) {
+        if (res?.success) {
           this.toast.success('Password changed successfully!');
           this.oldPassword = '';
           this.newPassword = '';
@@ -262,77 +311,25 @@ export class MyProfileComponent implements OnInit {
           this.passwordStrength = 0;
           this.passwordStrengthText = '';
         } else {
-          this.toast.error(res.message || 'Failed to change password');
+          this.toast.error(res?.message || 'Failed to change password.');
         }
       },
       error: (err) => {
         this.isChangingPassword = false;
         console.error('Password change error:', err);
-        const errorMessage = err?.error?.message || err?.message || 'Failed to change password';
-        this.toast.error(errorMessage);
+        this.toast.error(err?.error?.message || err?.message || 'Failed to change password.');
       }
     });
   }
 
-  // ============ Helper Methods ============
-  
   getUserInitials(): string {
     if (!this.user?.fullName) return 'U';
-    const names = this.user.fullName.trim().split(' ');
+    const names = this.user.fullName.trim().split(/\s+/);
     if (names.length === 1) return names[0].charAt(0).toUpperCase();
     return (names[0].charAt(0) + names[names.length - 1].charAt(0)).toUpperCase();
   }
 
-  getRoleColor(role: string): string {
-    const colors: { [key: string]: string } = {
-      'Admin': 'primary',
-      'Manager': 'accent',
-      'Cashier': 'warn'
-    };
-    return colors[role] || 'default';
-  }
-
-  formatDate(dateString: string): string {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-
   refreshUserData(): void {
-    this.isLoading = true;
-    const userId = this.authService.getUserId();
-    
-    this.authService.getUserById(userId).subscribe({
-      next: (res: any) => {
-        this.isLoading = false;
-        if (res.success && res.data) {
-          const userData = res.data;
-          const currentUser = this.authService.getCurrentUser();
-          if (currentUser) {
-            const updatedUser = {
-              ...currentUser,
-              fullName: userData.fullName,
-              email: userData.email,
-              phone: userData.phone,
-              address: userData.address,
-              roles: userData.roles
-            };
-            localStorage.setItem('sm_user', JSON.stringify(updatedUser));
-            this.loadUserProfile();
-          }
-          this.toast.success('Profile data refreshed');
-        }
-      },
-      error: (err) => {
-        this.isLoading = false;
-        this.toast.error('Failed to refresh profile data');
-      }
-    });
+    this.syncProfileFromServer(false);
   }
 }
