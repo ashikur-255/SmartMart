@@ -1,174 +1,254 @@
-<div class="page-wrapper">
+<!-- src/app/components/sales/list/sale-list.component.html -->
+<div class="sale-list-page">
 
-  <!-- Header -->
+  <!-- ─── HERO HEADER ─── -->
   <div class="page-header">
-    <h2 class="page-title">🧾 Sales List</h2>
-    <span class="count-badge">{{ allSales.length }} sales</span>
+    <div class="header-left">
+      <div class="header-icon-box">
+        <mat-icon>receipt_long</mat-icon>
+      </div>
+      <div>
+        <div class="title-row">
+          <h1>Sales List</h1>
+          <span class="count-pill">{{ filteredSales.length }} {{ filteredSales.length === 1 ? 'sale' : 'sales' }}</span>
+        </div>
+        <p class="subtitle">Track invoices, customer dues, returns, and daily checkout activity</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button mat-stroked-button class="btn-outline" (click)="goToReturns()">
+        <mat-icon>assignment_return</mat-icon>
+        Sale Returns
+      </button>
+      <button mat-stroked-button class="btn-outline" (click)="exportPdf()" [disabled]="filteredSales.length === 0">
+        <mat-icon>picture_as_pdf</mat-icon>
+        PDF
+      </button>
+      <button mat-stroked-button class="btn-outline" (click)="exportExcel()" [disabled]="filteredSales.length === 0">
+        <mat-icon>table_chart</mat-icon>
+        Excel
+      </button>
+      <button mat-flat-button class="btn-primary" (click)="goToPos()">
+        <mat-icon>point_of_sale</mat-icon>
+        New Sale
+      </button>
+    </div>
   </div>
 
-  <!-- Summary Stats -->
+  <!-- ─── KPI SUMMARY CARDS ─── -->
   <div class="stats-grid">
-    <div class="stat-card">
-      <span class="stat-label">Total Orders</span>
-      <span class="stat-value">{{ totalSales }}</span>
+    <div class="stat-card orders">
+      <div class="stat-icon-box">
+        <mat-icon>shopping_bag</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">TOTAL ORDERS</span>
+        <span class="stat-value">{{ totalSales | number }}</span>
+      </div>
     </div>
-    <div class="stat-card">
-      <span class="stat-label">Total Revenue</span>
-      <span class="stat-value">৳{{ totalRevenue | number:'1.0-0' }}</span>
+
+    <div class="stat-card revenue">
+      <div class="stat-icon-box">
+        <mat-icon>payments</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">TOTAL REVENUE</span>
+        <span class="stat-value">৳{{ totalRevenue | number:'1.0-0' }}</span>
+      </div>
     </div>
-    <div class="stat-card">
-      <span class="stat-label">Total Paid</span>
-      <span class="stat-value">৳{{ totalPaid | number:'1.0-0' }}</span>
+
+    <div class="stat-card paid">
+      <div class="stat-icon-box">
+        <mat-icon>verified</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">TOTAL PAID</span>
+        <span class="stat-value">৳{{ totalPaid | number:'1.0-0' }}</span>
+      </div>
     </div>
-    <div class="stat-card warn">
-      <span class="stat-label">Total Due</span>
-      <span class="stat-value">৳{{ totalDue | number:'1.0-0' }}</span>
+
+    <div class="stat-card due">
+      <div class="stat-icon-box">
+        <mat-icon>account_balance_wallet</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">TOTAL DUE</span>
+        <span class="stat-value" [class.due-highlight]="totalDue > 0">৳{{ totalDue | number:'1.0-0' }}</span>
+      </div>
     </div>
-    <div class="stat-card" *ngIf="pendingCount > 0">
-      <span class="stat-label">Pending Orders</span>
-      <span class="stat-value">{{ pendingCount }}</span>
+  </div>
+
+  <!-- ─── FILTER TOOLBAR ─── -->
+  <mat-card class="filter-card">
+    <div class="status-pills">
+      <button type="button" class="pill-btn" [class.active]="statusFilter === 'all'" (click)="setStatusFilter('all')">
+        All Sales
+      </button>
+      <button type="button" class="pill-btn" [class.active]="statusFilter === 'completed'" (click)="setStatusFilter('completed')">
+        Completed
+      </button>
+      <button type="button" class="pill-btn warning" [class.active]="statusFilter === 'due'" (click)="setStatusFilter('due')">
+        With Due
+      </button>
+      <button type="button" class="pill-btn danger" [class.active]="statusFilter === 'cancelled'" (click)="setStatusFilter('cancelled')">
+        Cancelled
+      </button>
     </div>
+
+    <div class="filter-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [(ngModel)]="search" (ngModelChange)="applyFilter()" placeholder="Search by invoice number or customer name...">
+        <button *ngIf="search" matSuffix mat-icon-button aria-label="Clear search" (click)="search=''; applyFilter()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date-field">
+        <mat-label>From Date</mat-label>
+        <input matInput type="date" [(ngModel)]="fromDate" (ngModelChange)="applyFilter()">
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date-field">
+        <mat-label>To Date</mat-label>
+        <input matInput type="date" [(ngModel)]="toDate" (ngModelChange)="applyFilter()">
+      </mat-form-field>
+
+      <button mat-stroked-button class="btn-outline" (click)="resetFilters()">
+        <mat-icon>filter_alt_off</mat-icon>
+        Reset
+      </button>
+
+      <button mat-stroked-button class="btn-outline" (click)="loadSales()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+  </mat-card>
+
+  <!-- ─── LOADING STATE ─── -->
+  <div *ngIf="loading" class="loading-box">
+    <mat-spinner diameter="44"></mat-spinner>
+    <p>Loading sales records...</p>
   </div>
 
-  <!-- Filters -->
-  <div class="filter-bar">
-    <mat-form-field appearance="outline" class="filter-search">
-      <mat-label>🔍 Search</mat-label>
-      <input matInput [(ngModel)]="search" (input)="applyFilters()"
-             placeholder="Invoice # or Customer name">
-      <mat-icon matSuffix>search</mat-icon>
-    </mat-form-field>
+  <!-- ─── SALES TABLE ─── -->
+  <mat-card class="table-card" *ngIf="!loading">
+    <div class="table-wrapper">
+      <table mat-table [dataSource]="dataSource" matSort class="sales-table">
 
-    <mat-form-field appearance="outline" class="filter-status">
-      <mat-label>Status</mat-label>
-      <mat-select [(value)]="statusFilter" (selectionChange)="applyFilters()">
-        <mat-option value="all">All</mat-option>
-        <mat-option value="completed">✅ Completed</mat-option>
-        <mat-option value="pending">⏳ Pending</mat-option>
-      </mat-select>
-    </mat-form-field>
+        <ng-container matColumnDef="invoiceNo">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Invoice</th>
+          <td mat-cell *matCellDef="let sale">
+            <button type="button" class="invoice-link" (click)="viewDetails(sale)">
+              #{{ sale.invoiceNo }}
+            </button>
+          </td>
+        </ng-container>
 
-    <mat-form-field appearance="outline" class="filter-date">
-      <mat-label>From</mat-label>
-      <input matInput type="date" [(ngModel)]="fromDate" (change)="applyFilters()">
-    </mat-form-field>
+        <ng-container matColumnDef="saleDate">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Date &amp; Time</th>
+          <td mat-cell *matCellDef="let sale">
+            <span class="date-cell">
+              <mat-icon class="tiny-icon">calendar_today</mat-icon>
+              {{ sale.saleDate | date:'dd MMM yyyy, hh:mm a' }}
+            </span>
+          </td>
+        </ng-container>
 
-    <mat-form-field appearance="outline" class="filter-date">
-      <mat-label>To</mat-label>
-      <input matInput type="date" [(ngModel)]="toDate" (change)="applyFilters()">
-    </mat-form-field>
+        <ng-container matColumnDef="customerName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Customer</th>
+          <td mat-cell *matCellDef="let sale">
+            <div class="customer-cell">
+              <mat-icon class="customer-icon">person_outline</mat-icon>
+              <span>{{ sale.customerName || 'Walk-in Customer' }}</span>
+            </div>
+          </td>
+        </ng-container>
 
-    <button mat-stroked-button (click)="resetFilters()" class="reset-btn">
-      <mat-icon>refresh</mat-icon> Reset
-    </button>
-  </div>
+        <ng-container matColumnDef="grandTotal">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="num-header">Total</th>
+          <td mat-cell *matCellDef="let sale" class="num-cell total-col">
+            ৳{{ sale.grandTotal | number:'1.0-0' }}
+          </td>
+        </ng-container>
 
-  <!-- States -->
-  <div *ngIf="isLoading" class="loading-state">
-    <mat-spinner diameter="40"></mat-spinner>
-    <p>Loading sales...</p>
-  </div>
+        <ng-container matColumnDef="paidAmount">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="num-header">Paid</th>
+          <td mat-cell *matCellDef="let sale" class="num-cell paid-col">
+            ৳{{ (sale.paidAmount || 0) | number:'1.0-0' }}
+          </td>
+        </ng-container>
 
-  <div *ngIf="errorMessage" class="error-state">
-    <mat-icon>error_outline</mat-icon>
-    <p>{{ errorMessage }}</p>
-  </div>
+        <ng-container matColumnDef="dueAmount">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="num-header">Due</th>
+          <td mat-cell *matCellDef="let sale" class="num-cell">
+            <span [class.due-badge]="sale.dueAmount > 0" [class.zero-due]="!sale.dueAmount || sale.dueAmount <= 0">
+              ৳{{ (sale.dueAmount || 0) | number:'1.0-0' }}
+            </span>
+          </td>
+        </ng-container>
 
-  <div *ngIf="!isLoading && !errorMessage && filteredSales.length === 0" class="empty-state">
-    <mat-icon>receipt_long</mat-icon>
-    <p>No sales found.</p>
-    <small *ngIf="allSales.length > 0">Try adjusting your filters.</small>
-    <small *ngIf="allSales.length === 0">Start making sales to see them here.</small>
-  </div>
+        <ng-container matColumnDef="saleStatus">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+          <td mat-cell *matCellDef="let sale">
+            <span class="status-badge" [ngClass]="getStatusClass(sale.saleStatus)">
+              <mat-icon class="badge-icon">{{ getStatusIcon(sale.saleStatus) }}</mat-icon>
+              {{ getStatusLabel(sale.saleStatus) }}
+            </span>
+          </td>
+        </ng-container>
 
-  <!-- Table -->
-  <div class="table-wrap" *ngIf="!isLoading && !errorMessage && filteredSales.length > 0">
-    <table mat-table [dataSource]="filteredSales" class="sales-table">
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
+          <td mat-cell *matCellDef="let sale" class="actions-cell">
+            <button mat-icon-button class="action-btn view" matTooltip="View Invoice" (click)="viewDetails(sale)">
+              <mat-icon>visibility</mat-icon>
+            </button>
 
-      <!-- Invoice No -->
-      <ng-container matColumnDef="invoiceNo">
-        <th mat-header-cell *matHeaderCellDef>Invoice</th>
-        <td mat-cell *matCellDef="let sale">
-          <span class="invoice-id">#{{ sale.invoiceNo || 'N/A' }}</span>
-        </td>
-      </ng-container>
+            <button mat-icon-button class="action-btn return"
+                    matTooltip="Process Sale Return"
+                    [disabled]="sale.saleStatus === 3"
+                    (click)="openReturn(sale)">
+              <mat-icon>assignment_return</mat-icon>
+            </button>
 
-      <!-- Date Column (ফরম্যাট ঠিক করা হয়েছে) -->
-      <ng-container matColumnDef="saleDate">
-        <th mat-header-cell *matHeaderCellDef>Date</th>
-        <td mat-cell *matCellDef="let sale">
-          <span class="date-cell">
-            <mat-icon>calendar_today</mat-icon>
-            {{ sale.saleDate | date:'dd/MM/yyyy, hh:mm a' }}
-          </span>
-        </td>
-      </ng-container>
+            <button *ngIf="sale.dueAmount > 0 && sale.customerId && sale.saleStatus !== 3"
+                    mat-icon-button class="action-btn pay"
+                    matTooltip="Collect Customer Due"
+                    (click)="collectDue(sale)">
+              <mat-icon>payments</mat-icon>
+            </button>
 
-      <!-- Customer -->
-      <ng-container matColumnDef="customerName">
-        <th mat-header-cell *matHeaderCellDef>Customer</th>
-        <td mat-cell *matCellDef="let sale">
-          {{ sale.customerName || 'Walk-in' }}
-        </td>
-      </ng-container>
+            <button *ngIf="canManageSales && sale.saleStatus !== 3"
+                    mat-icon-button class="action-btn cancel"
+                    matTooltip="Cancel Sale"
+                    (click)="cancelSale(sale)">
+              <mat-icon>block</mat-icon>
+            </button>
+          </td>
+        </ng-container>
 
-      <!-- Grand Total -->
-      <ng-container matColumnDef="grandTotal">
-        <th mat-header-cell *matHeaderCellDef>Total</th>
-        <td mat-cell *matCellDef="let sale">
-          <strong>৳{{ sale.grandTotal | number:'1.0-2' }}</strong>
-        </td>
-      </ng-container>
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="table-row" [class.cancelled-row]="row.saleStatus === 3"></tr>
 
-      <!-- Paid -->
-      <ng-container matColumnDef="paidAmount">
-        <th mat-header-cell *matHeaderCellDef>Paid</th>
-        <td mat-cell *matCellDef="let sale" class="paid-cell">
-          ৳{{ sale.paidAmount | number:'1.0-2' }}
-        </td>
-      </ng-container>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty-cell" [attr.colspan]="displayedColumns.length">
+            <div class="empty-state">
+              <mat-icon>receipt_long</mat-icon>
+              <h3>No sales found</h3>
+              <p>Try adjusting your search or filter criteria, or create a new sale in POS.</p>
+              <button mat-flat-button class="btn-primary" (click)="goToPos()">
+                <mat-icon>point_of_sale</mat-icon>
+                Go to POS Billing
+              </button>
+            </div>
+          </td>
+        </tr>
+      </table>
+    </div>
 
-      <!-- Due -->
-      <ng-container matColumnDef="dueAmount">
-        <th mat-header-cell *matHeaderCellDef>Due</th>
-        <td mat-cell *matCellDef="let sale" [class.due-positive]="sale.dueAmount > 0">
-          ৳{{ sale.dueAmount | number:'1.0-2' }}
-        </td>
-      </ng-container>
-
-      <!-- Status -->
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>Status</th>
-        <td mat-cell *matCellDef="let sale">
-          <span class="status-badge" [class.status-completed]="sale.saleStatus === 1" [class.status-pending]="sale.saleStatus === 0">
-            {{ sale.saleStatus === 1 ? '✅ Completed' : '⏳ Pending' }}
-          </span>
-        </td>
-      </ng-container>
-
-      <!-- Actions -->
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef>Actions</th>
-        <td mat-cell *matCellDef="let sale">
-          <button mat-icon-button color="primary" (click)="viewDetails(sale)" matTooltip="View Details">
-            <mat-icon>visibility</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" (click)="openReturn(sale)"
-                  *ngIf="sale.saleStatus === 1" matTooltip="Return Items">
-            <mat-icon>assignment_return</mat-icon>
-          </button>
-
-          <button mat-icon-button style="color:#2e7d32;" (click)="collectDue(sale)"
-        *ngIf="sale.dueAmount > 0" matTooltip="Collect Due Payment">
-  <mat-icon>payments</mat-icon>
-</button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-      <tr mat-row *matRowDef="let r; columns: displayedColumns"></tr>
-
-    </table>
-  </div>
-
+    <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" showFirstLastButtons></mat-paginator>
+  </mat-card>
 </div>

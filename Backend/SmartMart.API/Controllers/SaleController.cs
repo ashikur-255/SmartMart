@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SmartMart.Application.DTOs.Sales;
@@ -38,7 +38,7 @@ namespace SmartMart.API.Controllers
 
         // PATCH /api/sale/5/cancel
         [HttpPatch("{id}/cancel")]
-        [Authorize(Roles = "Admin")]   // বাতিল করা শুধু Admin করতে পারবে
+        [Authorize(Roles = "Admin,Manager")]
         public async Task<IActionResult> Cancel(int id)
         {
             var result = await _service.CancelAsync(id);

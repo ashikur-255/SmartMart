@@ -1,25 +1,30 @@
-import { Component, OnInit } from '@angular/core';
+// src/app/components/sales/list/sale-list.component.ts
+
+import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule } from '@angular/material/table';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
+import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatDialog } from '@angular/material/dialog';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { SaleService } from '../../../core/services/sale-expense.service';
 import { ToastService } from '../../../core/services/toast.service';
-// ✅ Modal কম্পোনেন্ট ইম্পোর্ট
+import { ConfirmService } from '../../../core/services/confirm.service';
+import { ExportService } from '../../../core/services/export.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { Sale } from '../../../models/sale.model';
 import { SaleDetailModalComponent } from './sale-detail-modal.component';
-import { SaleReturnModalComponent } from '../return/sale-return-modal.component';
 import { CustomerPaymentModalComponent } from './customer-payment-modal.component';
+import { SaleReturnModalComponent } from '../return/sale-return-modal.component';
 
 @Component({
   selector: 'app-sale-list',
@@ -32,108 +37,134 @@ import { CustomerPaymentModalComponent } from './customer-payment-modal.componen
     MatButtonModule,
     MatIconModule,
     MatTableModule,
-    MatProgressSpinnerModule,
+    MatPaginatorModule,
+    MatSortModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatChipsModule
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    MatDialogModule
   ],
   templateUrl: './sale-list.component.html',
   styleUrls: ['./sale-list.component.css']
 })
-export class SaleListComponent implements OnInit {
+export class SaleListComponent implements OnInit, AfterViewInit {
+  allSales: Sale[] = [];
+  filteredSales: Sale[] = [];
+  dataSource = new MatTableDataSource<Sale>([]);
+  displayedColumns = ['invoiceNo', 'saleDate', 'customerName', 'grandTotal', 'paidAmount', 'dueAmount', 'saleStatus', 'actions'];
 
-  allSales: any[] = [];
-  filteredSales: any[] = [];
-  isLoading = false;
-  errorMessage = '';
-
+  loading = true;
   search = '';
   statusFilter = 'all';
-  fromDate: string = '';
-  toDate: string = '';
+  fromDate = '';
+  toDate = '';
 
-  displayedColumns = ['invoiceNo', 'saleDate', 'customerName', 'grandTotal', 'paidAmount', 'dueAmount', 'status', 'actions'];
+  totalSales = 0;
+  totalRevenue = 0;
+  totalPaid = 0;
+  totalDue = 0;
+
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild(MatSort) sort!: MatSort;
 
   constructor(
     private saleService: SaleService,
     private toast: ToastService,
-    private dialog: MatDialog   // ✅ MatDialog ইনজেক্ট
+    private confirmService: ConfirmService,
+    private exportService: ExportService,
+    public authService: AuthService,
+    private dialog: MatDialog,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
     this.loadSales();
   }
 
-  loadSales(): void {
-    this.isLoading = true;
-    this.errorMessage = '';
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+    this.dataSource.sort = this.sort;
+  }
 
+  get canManageSales(): boolean {
+    return this.authService.hasAnyRole(['Admin', 'Manager']);
+  }
+
+  loadSales(): void {
+    this.loading = true;
     this.saleService.getAll().subscribe({
       next: (res: any) => {
-        this.isLoading = false;
-        let rawData = res?.data;
-        if (!Array.isArray(rawData)) {
-          rawData = rawData?.sales ?? rawData?.items ?? [];
+        this.loading = false;
+        if (res?.success) {
+          this.allSales = Array.isArray(res.data) ? res.data : [];
+          this.applyFilter();
+        } else {
+          this.allSales = [];
+          this.filteredSales = [];
+          this.dataSource.data = [];
+          this.calcStats();
+          this.toast.error(res?.message || 'Failed to load sales.');
         }
-
-        this.allSales = rawData.map((item: any) => ({
-          saleId: item.saleId ?? item.id,
-          invoiceNo: item.invoiceNo ?? `INV-${item.saleId || item.id}`,
-          saleDate: item.saleDate ?? new Date(),
-          customerId: item.customerId ?? null,
-          customerName: item.customerName ?? 'Walk-in',
-          grandTotal: item.grandTotal ?? 0,
-          paidAmount: item.paidAmount ?? (item.grandTotal - item.dueAmount),
-          dueAmount: item.dueAmount ?? 0,
-          saleStatus: item.saleStatus ?? 0,
-        }));
-
-        this.applyFilters();
-        this.toast.success(`Loaded ${this.allSales.length} sales.`);
       },
       error: (err) => {
-        this.isLoading = false;
-        this.errorMessage = 'Failed to load sales. Check API server.';
-        this.toast.error(this.errorMessage);
-        console.error('Sale load error:', err);
+        this.loading = false;
+        this.allSales = [];
+        this.filteredSales = [];
+        this.dataSource.data = [];
+        this.calcStats();
+        this.toast.error(err?.error?.message || 'Failed to load sales.');
       }
     });
   }
 
-  applyFilters(): void {
-    let result = [...this.allSales];
+  setStatusFilter(status: string): void {
+    this.statusFilter = status;
+    this.applyFilter();
+  }
 
-    if (this.search.trim()) {
-      const kw = this.search.toLowerCase();
-      result = result.filter(s =>
-        (s.invoiceNo?.toLowerCase().includes(kw) ?? false) ||
-        (s.customerName?.toLowerCase().includes(kw) ?? false)
-      );
-    }
+  applyFilter(): void {
+    const q = this.search.trim().toLowerCase();
 
-    if (this.statusFilter !== 'all') {
-      const statusMap: { [key: string]: number } = { completed: 1, pending: 0 };
-      const statusValue = statusMap[this.statusFilter];
-      if (statusValue !== undefined) {
-        result = result.filter(s => s.saleStatus === statusValue);
+    this.filteredSales = this.allSales.filter(sale => {
+      const matchesSearch = !q ||
+        (sale.invoiceNo || '').toLowerCase().includes(q) ||
+        (sale.customerName || 'Walk-in Customer').toLowerCase().includes(q);
+
+      if (!matchesSearch) return false;
+
+      if (this.statusFilter === 'completed' && sale.saleStatus !== 1) return false;
+      if (this.statusFilter === 'due' && ((sale.dueAmount || 0) <= 0 || sale.saleStatus === 3)) return false;
+      if (this.statusFilter === 'cancelled' && sale.saleStatus !== 3) return false;
+
+      if (this.fromDate) {
+        const saleDate = new Date(sale.saleDate);
+        const from = new Date(this.fromDate);
+        from.setHours(0, 0, 0, 0);
+        if (saleDate < from) return false;
       }
+
+      if (this.toDate) {
+        const saleDate = new Date(sale.saleDate);
+        const to = new Date(this.toDate);
+        to.setHours(23, 59, 59, 999);
+        if (saleDate > to) return false;
+      }
+
+      return true;
+    });
+
+    this.dataSource.data = this.filteredSales;
+    if (this.paginator) {
+      this.dataSource.paginator = this.paginator;
+      this.paginator.firstPage();
+    }
+    if (this.sort) {
+      this.dataSource.sort = this.sort;
     }
 
-    if (this.fromDate) {
-      const from = new Date(this.fromDate);
-      from.setHours(0, 0, 0, 0);
-      result = result.filter(s => new Date(s.saleDate) >= from);
-    }
-    if (this.toDate) {
-      const to = new Date(this.toDate);
-      to.setHours(23, 59, 59, 999);
-      result = result.filter(s => new Date(s.saleDate) <= to);
-    }
-
-    this.filteredSales = result;
+    this.calcStats();
   }
 
   resetFilters(): void {
@@ -141,64 +172,180 @@ export class SaleListComponent implements OnInit {
     this.statusFilter = 'all';
     this.fromDate = '';
     this.toDate = '';
-    this.applyFilters();
+    this.applyFilter();
   }
 
-  // ─── Summary Stats ──────────────────────────────────
-  get totalSales(): number { return this.allSales.length; }
-  get totalRevenue(): number { return this.allSales.reduce((s, i) => s + (i.grandTotal || 0), 0); }
-  get totalPaid(): number { return this.allSales.reduce((s, i) => s + (i.paidAmount || 0), 0); }
-  get totalDue(): number { return this.allSales.reduce((s, i) => s + (i.dueAmount || 0), 0); }
-  get pendingCount(): number { return this.allSales.filter(s => s.saleStatus === 0).length; }
+  calcStats(): void {
+    const activeSales = this.filteredSales.filter(s => s.saleStatus !== 3);
+    this.totalSales = this.filteredSales.length;
+    this.totalRevenue = activeSales.reduce((sum, s) => sum + (s.grandTotal || 0), 0);
+    this.totalPaid = activeSales.reduce((sum, s) => sum + (s.paidAmount || 0), 0);
+    this.totalDue = activeSales.reduce((sum, s) => sum + (s.dueAmount || 0), 0);
+  }
 
-  // ─── Helpers ──────────────────────────────────────
   getStatusLabel(status: number): string {
-    return status === 1 ? 'Completed' : 'Pending';
+    switch (status) {
+      case 1: return 'Completed';
+      case 2: return 'On Hold';
+      case 3: return 'Cancelled';
+      default: return 'Pending';
+    }
   }
 
   getStatusClass(status: number): string {
-    return status === 1 ? 'status-completed' : 'status-pending';
+    switch (status) {
+      case 1: return 'completed';
+      case 2: return 'hold';
+      case 3: return 'cancelled';
+      default: return 'pending';
+    }
   }
 
-  trackBySale(index: number, sale: any): number {
-    return sale.saleId || index;
+  getStatusIcon(status: number): string {
+    switch (status) {
+      case 1: return 'check_circle';
+      case 2: return 'pause_circle';
+      case 3: return 'cancel';
+      default: return 'schedule';
+    }
   }
 
-  // ✅ Action বাটনে ক্লিক করলে Modal খুলবে
-  viewDetails(sale: any): void {
-  console.log('✅ View Details Clicked!', sale); // 👈 এই লাইনটি যোগ করুন
-  this.dialog.open(SaleDetailModalComponent, {
-    width: '540px',
-    maxHeight: '90vh',
-    disableClose: true,
-    data: sale
-  });
-}
+  goToPos(): void {
+    this.router.navigate(['/pos']);
+  }
 
-  // ✅ Return বাটনে ক্লিক করলে Return Modal খুলবে
-  openReturn(sale: any): void {
-    const ref = this.dialog.open(SaleReturnModalComponent, {
-      width: '520px',
-      maxHeight: '90vh',
-      disableClose: true,
-      data: { saleId: sale.saleId, invoiceNo: sale.invoiceNo }
-    });
+  goToReturns(): void {
+    this.router.navigate(['/sale-returns']);
+  }
 
-    ref.afterClosed().subscribe((success: boolean) => {
-      if (success) this.loadSales();   // return সফল হলে list refresh
+  viewDetails(sale: Sale): void {
+    this.dialog.open(SaleDetailModalComponent, {
+      width: '680px',
+      maxWidth: '95vw',
+      data: sale,
+      panelClass: 'custom-dialog-panel'
     });
   }
 
-  // ✅ Collect Due বাটনে ক্লিক করলে Payment Modal খুলবে
-  collectDue(sale: any): void {
-    const ref = this.dialog.open(CustomerPaymentModalComponent, {
-      width: '400px',
-      disableClose: true,
-      data: { sale }
+  openReturn(sale: Sale): void {
+    if (sale.saleStatus === 3) {
+      this.toast.warning('Cannot create a return for a cancelled sale.');
+      return;
+    }
+
+    const dialogRef = this.dialog.open(SaleReturnModalComponent, {
+      width: '720px',
+      maxWidth: '95vw',
+      data: { saleId: sale.saleId },
+      panelClass: 'custom-dialog-panel'
     });
 
-    ref.afterClosed().subscribe((success: boolean) => {
-      if (success) this.loadSales();
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.loadSales();
+      }
     });
+  }
+
+  collectDue(sale: Sale): void {
+    if (!sale.customerId) {
+      this.toast.warning('Customer details not found for this sale.');
+      return;
+    }
+
+    const dialogRef = this.dialog.open(CustomerPaymentModalComponent, {
+      width: '500px',
+      maxWidth: '95vw',
+      data: {
+        saleId: sale.saleId,
+        customerId: sale.customerId,
+        customerName: sale.customerName || 'Walk-in Customer',
+        dueAmount: sale.dueAmount,
+        invoiceNo: sale.invoiceNo
+      },
+      panelClass: 'custom-dialog-panel'
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.loadSales();
+      }
+    });
+  }
+
+  async cancelSale(sale: Sale): Promise<void> {
+    if (sale.saleStatus === 3) return;
+
+    const confirmed = await this.confirmService.ask({
+      title: 'Cancel Sale Invoice?',
+      message: `Are you sure you want to cancel invoice #${sale.invoiceNo}? This will restore product stock and mark the sale as Cancelled.`,
+      confirmText: 'Cancel Sale',
+      cancelText: 'Keep Sale',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
+
+    this.saleService.cancel(sale.saleId).subscribe({
+      next: (res: any) => {
+        if (res?.success) {
+          this.toast.success(res.message || `Invoice #${sale.invoiceNo} cancelled.`);
+          this.loadSales();
+        } else {
+          this.toast.error(res?.message || 'Failed to cancel sale.');
+        }
+      },
+      error: (err) => {
+        this.toast.error(err?.error?.message || 'Failed to cancel sale.');
+      }
+    });
+  }
+
+  exportPdf(): void {
+    const rows = this.filteredSales.map(s => ({
+      invoiceNo: `#${s.invoiceNo}`,
+      date: new Date(s.saleDate).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      customer: s.customerName || 'Walk-in Customer',
+      grandTotal: `BDT ${(s.grandTotal || 0).toFixed(2)}`,
+      paidAmount: `BDT ${(s.paidAmount || 0).toFixed(2)}`,
+      dueAmount: `BDT ${(s.dueAmount || 0).toFixed(2)}`,
+      status: this.getStatusLabel(s.saleStatus)
+    }));
+
+    const cols = [
+      { label: 'Invoice', key: 'invoiceNo' },
+      { label: 'Date', key: 'date' },
+      { label: 'Customer', key: 'customer' },
+      { label: 'Total', key: 'grandTotal' },
+      { label: 'Paid', key: 'paidAmount' },
+      { label: 'Due', key: 'dueAmount' },
+      { label: 'Status', key: 'status' }
+    ];
+
+    this.exportService.exportToPdf(rows, cols, 'Sales Report', 'sales-report');
+  }
+
+  exportExcel(): void {
+    const rows = this.filteredSales.map(s => ({
+      Invoice: `#${s.invoiceNo}`,
+      Date: new Date(s.saleDate).toLocaleString('en-GB'),
+      Customer: s.customerName || 'Walk-in Customer',
+      Total: s.grandTotal || 0,
+      Paid: s.paidAmount || 0,
+      Due: s.dueAmount || 0,
+      Status: this.getStatusLabel(s.saleStatus)
+    }));
+
+    const cols = [
+      { label: 'Invoice', key: 'Invoice' },
+      { label: 'Date', key: 'Date' },
+      { label: 'Customer', key: 'Customer' },
+      { label: 'Total', key: 'Total' },
+      { label: 'Paid', key: 'Paid' },
+      { label: 'Due', key: 'Due' },
+      { label: 'Status', key: 'Status' }
+    ];
+
+    this.exportService.exportToExcel(rows, cols, 'sales-report');
   }
 }

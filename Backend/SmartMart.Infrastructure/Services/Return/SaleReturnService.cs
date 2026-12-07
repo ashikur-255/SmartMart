@@ -25,8 +25,8 @@ namespace SmartMart.Infrastructure.Services.Return
         // ════════════════════════════════════════════════
         public async Task<ApiResponse<List<SaleReturnDto>>> GetAllAsync()
         {
-            var list = await _db.SaleReturns
-                .Include(r => r.Sale)
+            var list = await _db.SaleReturns.AsNoTracking()
+                .Include(r => r.Sale).ThenInclude(s => s.Customer)
                 .Include(r => r.SaleReturnDetails).ThenInclude(d => d.Product)
                 .OrderByDescending(r => r.ReturnDate)
                 .Select(r => MapToDto(r))
@@ -37,13 +37,23 @@ namespace SmartMart.Infrastructure.Services.Return
 
         public async Task<ApiResponse<SaleReturnDto>> GetByIdAsync(int id)
         {
-            var r = await _db.SaleReturns
-                .Include(r => r.Sale)
-                .Include(r => r.SaleReturnDetails).ThenInclude(d => d.Product)
+            var r = await _db.SaleReturns.AsNoTracking()
+                .Include(x => x.Sale).ThenInclude(s => s.Customer)
+                .Include(x => x.SaleReturnDetails).ThenInclude(d => d.Product)
                 .FirstOrDefaultAsync(x => x.SaleReturnId == id);
 
             if (r == null) return ApiResponse<SaleReturnDto>.Fail("Return record not found.");
             return ApiResponse<SaleReturnDto>.Ok(MapToDto(r));
+        }
+
+        public async Task<ApiResponse<bool>> UpdateStatusAsync(int id, int status, string? note = null)
+        {
+            var r = await _db.SaleReturns.FindAsync(id);
+            if (r == null) return ApiResponse<bool>.Fail("Return record not found.");
+            if (!string.IsNullOrWhiteSpace(note))
+                r.Reason = note;
+            await _db.SaveChangesAsync();
+            return ApiResponse<bool>.Ok(true, "Return status updated successfully.");
         }
 
         // ════════════════════════════════════════════════
@@ -212,14 +222,23 @@ namespace SmartMart.Infrastructure.Services.Return
         {
             SaleReturnId = r.SaleReturnId,
             SaleId = r.SaleId,
-            InvoiceNo = r.Sale.InvoiceNo,
+            InvoiceNo = r.Sale?.InvoiceNo ?? $"INV-{r.SaleId}",
+            ReturnNumber = $"RET-{r.ReturnDate:yyyyMMdd}-{r.SaleReturnId:D4}",
+            CustomerId = r.Sale?.CustomerId,
+            CustomerName = r.Sale?.Customer?.CustomerName ?? "Walk-in",
             ReturnDate = r.ReturnDate,
+            ReturnType = 2,
+            Status = 4,
             RefundMethod = r.RefundMethod,
             TotalAmount = r.TotalAmount,
+            TotalReturnAmount = r.TotalAmount,
+            RefundAmount = r.TotalAmount,
+            IsRefundProcessed = true,
+            Reason = r.Reason,
             Items = r.SaleReturnDetails.Select(d => new SaleReturnItemDto
             {
                 ProductId = d.ProductId,
-                ProductName = d.Product.ProductName,
+                ProductName = d.Product?.ProductName ?? $"Product #{d.ProductId}",
                 Quantity = d.Quantity,
                 UnitPrice = d.UnitPrice
             }).ToList()

@@ -16,6 +16,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { PosService } from '../../core/services/pos.service';
 import { MasterService } from '../../core/services/master.service';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 import { Customer, Category } from '../../models/master.model';
 import { CartItem, CreateSale, Sale } from '../../models/sale.model';
 import { ExportService } from '../../core/services/export.service';
@@ -70,12 +71,12 @@ export class PosComponent implements OnInit {
 
   // ─── Payment ───
   paymentMethods = [
-    { value: 1, label: 'Cash',    icon: '💵' },
-    { value: 2, label: 'Card',    icon: '💳' },
-    { value: 3, label: 'bKash',   icon: '📱' },
-    { value: 4, label: 'Nagad',   icon: '📲' },
-    { value: 5, label: 'Rocket',  icon: '🚀' },
-    { value: 6, label: 'Due',     icon: '📋' }
+    { value: 1, label: 'Cash',    icon: 'payments' },
+    { value: 2, label: 'Card',    icon: 'credit_card' },
+    { value: 3, label: 'bKash',   icon: 'smartphone' },
+    { value: 4, label: 'Nagad',   icon: 'qr_code_2' },
+    { value: 5, label: 'Rocket',  icon: 'rocket_launch' },
+    { value: 6, label: 'Due',     icon: 'account_balance_wallet' }
   ];
 
   payments: PaymentLine[] = [];
@@ -88,6 +89,7 @@ export class PosComponent implements OnInit {
     private posService: PosService,
     private masterService: MasterService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     private exportService: ExportService,
     private dialog: MatDialog
   ) {}
@@ -450,16 +452,16 @@ export class PosComponent implements OnInit {
       
       if (res.success) {
         console.log(`✅ Sale Completed! Invoice: ${res.data.invoiceNo}`);
-        this.toast.success(`✅ Invoice: ${res.data.invoiceNo}`);
+        this.toast.success(`Invoice #${res.data.invoiceNo} completed.`);
         
-        // ✅ Print invoice as PDF using ExportService
+        // Print invoice as PDF using ExportService
         setTimeout(() => {
           this.printInvoice(res.data);
         }, 300);
         
-        // ✅ Clear cart after a delay
+        // Clear cart cleanly after sale completion
         setTimeout(() => {
-          this.clearCart();
+          this.clearCart(true);
           this.resetPayment();
         }, 500);
         
@@ -628,16 +630,27 @@ export class PosComponent implements OnInit {
     this.toast.info(`${item.productName} removed`);
   }
 
-  clearCart(): void {
+  async clearCart(skipConfirm = false): Promise<void> {
     if (this.cart.length === 0) return;
-    if (confirm('Clear all items from cart?')) {
-      console.log('🗑️ Cart cleared');
-      this.cart = [];
-      this.selectedCustomer = null;
-      this.selectedCustomerId = null;
-      this.globalDiscount = 0;
-      this.resetPayment();
-      this.focusBarcode();
+
+    if (!skipConfirm) {
+      const confirmed = await this.confirmService.ask({
+        title: 'Clear Cart?',
+        message: 'Remove all items from the current POS cart?',
+        confirmText: 'Clear Cart',
+        cancelText: 'Keep Items',
+        type: 'warning'
+      });
+      if (!confirmed) return;
+    }
+
+    this.cart = [];
+    this.selectedCustomer = null;
+    this.selectedCustomerId = null;
+    this.globalDiscount = 0;
+    this.resetPayment();
+    this.focusBarcode();
+    if (!skipConfirm) {
       this.toast.info('Cart cleared');
     }
   }

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SmartMart.Application.DTOs.Return;
@@ -31,6 +31,20 @@ namespace SmartMart.API.Controllers
             var result = await _service.CreateAsync(dto);
             return result.Success ? Ok(result) : BadRequest(result);
         }
+
+        [HttpPatch("{id}/status")]
+        [Authorize(Roles = "Admin,Manager")]
+        public async Task<IActionResult> UpdateStatus(int id, [FromBody] SaleReturnStatusRequest dto)
+        {
+            var result = await _service.UpdateStatusAsync(id, dto.Status, dto.Note);
+            return result.Success ? Ok(result) : BadRequest(result);
+        }
+    }
+
+    public class SaleReturnStatusRequest
+    {
+        public int Status { get; set; }
+        public string? Note { get; set; }
     }
 
     [ApiController]

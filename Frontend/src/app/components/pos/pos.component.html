@@ -19,7 +19,7 @@
     <!-- ─── PRODUCT SEARCH ──────────────────────────── -->
     <div class="section-search">
       <div class="section-header">
-        <span class="section-title">🔍 Product Search</span>
+        <span class="section-title"><mat-icon class="sec-icon">search</mat-icon> Product Search</span>
         <span class="section-badge">Scan or type to add</span>
       </div>
 
@@ -54,7 +54,7 @@
       <div class="search-grid">
         <!-- Barcode -->
         <mat-form-field appearance="outline" class="barcode-field">
-          <mat-label>📷 Barcode</mat-label>
+          <mat-label>Barcode / SKU</mat-label>
           <input matInput #barcodeInput
                  [(ngModel)]="barcodeValue"
                  (keyup.enter)="onBarcodeEnter()"
@@ -68,7 +68,7 @@
 
         <!-- Search Input -->
         <mat-form-field appearance="outline" class="search-field">
-          <mat-label>🔎 Search by name</mat-label>
+          <mat-label>Search product by name</mat-label>
           <input matInput
                  [(ngModel)]="searchKeyword"
                  (input)="onSearch()"
@@ -115,7 +115,7 @@
     <div class="section-cart">
       <div class="section-header">
         <div class="header-left-part">
-          <span class="section-title">🛒 Shopping Cart</span>
+          <span class="section-title"><mat-icon class="sec-icon">shopping_cart</mat-icon> Shopping Cart</span>
           <span class="section-badge" *ngIf="cart.length > 0">
             {{ totalItems }} items
           </span>
@@ -220,7 +220,7 @@
     <!-- ─── CUSTOMER ────────────────────────────────── -->
     <div class="section-customer">
   <div class="section-header">
-    <span class="section-title">👤 Customer</span>
+    <span class="section-title"><mat-icon class="sec-icon">person</mat-icon> Customer</span>
     <button mat-button class="btn-add-customer" (click)="toggleNewCustomerForm()" matTooltip="Add new customer">
       <mat-icon>add</mat-icon> New
     </button>
@@ -233,7 +233,7 @@
       [(value)]="selectedCustomer" 
       (selectionChange)="selectCustomer($event.value)"
       [disabled]="loadingCustomers">
-      <mat-option [value]="null">🚶 Walk-in Customer</mat-option>
+      <mat-option [value]="null">Walk-in Customer</mat-option>
       <mat-option *ngFor="let c of customers; trackBy: trackByCustomer" [value]="c">
         {{ c.customerName }}
         <span *ngIf="c.currentDue > 0" class="due-badge">
@@ -245,7 +245,7 @@
 
   <!-- Selected Customer Info -->
   <div *ngIf="selectedCustomer" class="customer-info">
-    <span>📞 {{ selectedCustomer.phone || 'No phone' }}</span>
+    <span><mat-icon class="inline-icon">phone</mat-icon> {{ selectedCustomer.phone || 'No phone' }}</span>
     <span *ngIf="selectedCustomer.currentDue > 0" class="badge-danger">
       Due: ৳{{ selectedCustomer.currentDue | number:'1.0-0' }}
     </span>
@@ -301,7 +301,7 @@
     <!-- ─── BILL SUMMARY ────────────────────────────── -->
     <div class="section-summary">
       <div class="section-header">
-        <span class="section-title">💰 Bill Summary</span>
+        <span class="section-title"><mat-icon class="sec-icon">receipt_long</mat-icon> Bill Summary</span>
       </div>
 
       <div class="summary-grid">
@@ -343,7 +343,7 @@
     <!-- ─── PAYMENT ──────────────────────────────────── -->
     <div class="section-payment" *ngIf="cart.length > 0">
       <div class="section-header">
-        <span class="section-title">💳 Payment</span>
+        <span class="section-title"><mat-icon class="sec-icon">credit_card</mat-icon> Payment</span>
         <span class="section-badge">Due: ৳{{ grandTotal | number:'1.0-2' }}</span>
       </div>
 
@@ -354,7 +354,7 @@
                 mat-stroked-button
                 [class.selected]="isMethodSelected(m.value)"
                 (click)="selectPaymentMethod(m.value)">
-          {{ m.icon }} {{ m.label }}
+          <mat-icon class="pay-badge-icon">{{ m.icon }}</mat-icon> {{ m.label }}
         </button>
       </div>
 
@@ -368,7 +368,7 @@
             <mat-label>Method</mat-label>
             <mat-select [(value)]="line.paymentMethod" (valueChange)="updatePaymentLabel(line)">
               <mat-option *ngFor="let m of paymentMethods" [value]="m.value">
-                {{ m.icon }} {{ m.label }}
+                <mat-icon class="opt-icon">{{ m.icon }}</mat-icon> {{ m.label }}
               </mat-option>
             </mat-select>
           </mat-form-field>
@@ -423,7 +423,7 @@
 
       <!-- Due Warning -->
       <div class="due-warning" *ngIf="dueAmount > 0 && !selectedCustomer">
-        ⚠️ Customer required if due is kept.
+        Customer selection is required when due amount remains.
       </div>
 
       <!-- Complete Sale Button -->

@@ -1296,3 +1296,93 @@
     font-size: 16px;
   }
 }
+
+.section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sec-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  color: #2563eb;
+}
+
+.inline-icon {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.pay-badge-icon,
+.opt-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+/* ─── DARK MODE ─── */
+:host-context(.dark-mode) .pos-wrapper {
+  background: #0f172a;
+}
+
+:host-context(.dark-mode) .pos-left mat-card,
+:host-context(.dark-mode) .pos-right mat-card,
+:host-context(.dark-mode) .search-card,
+:host-context(.dark-mode) .cart-card,
+:host-context(.dark-mode) .customer-card,
+:host-context(.dark-mode) .summary-card,
+:host-context(.dark-mode) .payment-card,
+:host-context(.dark-mode) .pos-header {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9;
+}
+
+:host-context(.dark-mode) .pos-header h1,
+:host-context(.dark-mode) .section-title,
+:host-context(.dark-mode) .summary-value,
+:host-context(.dark-mode) .grand-label,
+:host-context(.dark-mode) .si-name,
+:host-context(.dark-mode) .item-name {
+  color: #f8fafc !important;
+}
+
+:host-context(.dark-mode) .cart-summary-bar,
+:host-context(.dark-mode) .search-results,
+:host-context(.dark-mode) .customer-info,
+:host-context(.dark-mode) .new-customer-form,
+:host-context(.dark-mode) .payment-line {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+:host-context(.dark-mode) .search-item {
+  border-bottom-color: #334155;
+}
+
+:host-context(.dark-mode) .search-item:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+:host-context(.dark-mode) .summary-item.grand {
+  background: rgba(59, 130, 246, 0.18);
+}
+
+:host-context(.dark-mode) .quick-pay-btns button {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+:host-context(.dark-mode) .quick-pay-btns button.selected {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+}
