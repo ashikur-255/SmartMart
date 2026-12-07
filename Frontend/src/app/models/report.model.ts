@@ -32,6 +32,7 @@ export interface SalesSummaryDto {
   grandTotal: number;
   paidAmount: number;
   dueAmount: number;
+  invoices?: any[];
 }
 
 export interface DailySalesReportDto {
@@ -46,6 +47,7 @@ export interface DailySalesReportDto {
   grossProfit: number;
   hourlySales: HourlySalesDto[];
   topProducts: SaleItemSummaryDto[];
+  invoices?: any[];
 }
 
 export interface HourlySalesDto {
@@ -69,7 +71,10 @@ export interface MonthlySalesReportDto {
   totalSales: number;
   totalProfit: number;
   totalOrders: number;
+  totalPaid?: number;
+  totalDue?: number;
   dailySales: SalesSummaryDto[];
+  invoices?: any[];
 }
 
 export interface YearlySalesReportDto {
@@ -77,6 +82,8 @@ export interface YearlySalesReportDto {
   totalSales: number;
   totalProfit: number;
   totalOrders: number;
+  totalPaid?: number;
+  totalDue?: number;
   monthlySales: MonthlySummaryDto[];
 }
 
@@ -86,6 +93,8 @@ export interface MonthlySummaryDto {
   totalSales: number;
   totalProfit: number;
   totalOrders: number;
+  paidAmount?: number;
+  dueAmount?: number;
 }
 
 export interface ProductSalesReportDto {

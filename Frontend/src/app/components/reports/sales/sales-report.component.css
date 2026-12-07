@@ -593,3 +593,41 @@
     font-size: 9px;
   }
 }
+
+
+.preset-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.preset-pill {
+  padding: 6px 13px; border-radius: 999px; border: 1px solid #cbd5e1;
+  background: #f8fafc; color: #475569; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.preset-pill.active { background: #4f46e5; border-color: #4f46e5; color: white; }
+
+.chart-panel {
+  background: white; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; border: 1px solid #e2e8f0;
+}
+.chart-panel h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #0f172a; }
+.chart-box { height: 240px; position: relative; }
+
+.payment-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 20px; align-items: start; }
+.status-pill {
+  padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: #dcfce7; color: #15803d;
+}
+.status-pill.due { background: #fee2e2; color: #b91c1c; }
+.empty-inline { padding: 24px; text-align: center; color: #64748b; font-size: 13px; }
+
+:host-context(.dark-mode) .sales-report-container { background: #0f172a; }
+:host-context(.dark-mode) .report-header,
+:host-context(.dark-mode) .filter-section,
+:host-context(.dark-mode) .summary-card,
+:host-context(.dark-mode) .hourly-sales-section,
+:host-context(.dark-mode) .table-section,
+:host-context(.dark-mode) .chart-panel,
+:host-context(.dark-mode) .loading-state,
+:host-context(.dark-mode) .empty-state { background: #1e293b !important; border-color: #334155 !important; color: #f8fafc; }
+:host-context(.dark-mode) .header-left h1,
+:host-context(.dark-mode) .card-value,
+:host-context(.dark-mode) .chart-panel h3,
+:host-context(.dark-mode) .section-header h3 { color: #f8fafc; }
+
+@media (max-width: 900px) { .payment-grid { grid-template-columns: 1fr; } }

@@ -69,15 +69,22 @@
   <!-- ─── Filter Section ────────────────────────────────────── -->
   <mat-card class="filter-card">
     <mat-card-content>
+      <div class="preset-bar">
+        <button type="button" class="preset-pill" [class.active]="activePreset === 'today'" (click)="setPreset('today')">Today</button>
+        <button type="button" class="preset-pill" [class.active]="activePreset === 'week'" (click)="setPreset('week')">Last 7 Days</button>
+        <button type="button" class="preset-pill" [class.active]="activePreset === 'month'" (click)="setPreset('month')">This Month</button>
+        <button type="button" class="preset-pill" [class.active]="activePreset === 'lastMonth'" (click)="setPreset('lastMonth')">Last Month</button>
+        <button type="button" class="preset-pill" [class.active]="activePreset === 'year'" (click)="setPreset('year')">This Year</button>
+      </div>
       <div class="filter-section">
         <mat-form-field appearance="outline" class="date-field">
           <mat-label>From Date</mat-label>
-          <input matInput type="date" [(ngModel)]="fromDate">
+          <input matInput type="date" [(ngModel)]="fromDate" (change)="activePreset = 'custom'">
           <mat-icon matSuffix>calendar_today</mat-icon>
         </mat-form-field>
         <mat-form-field appearance="outline" class="date-field">
           <mat-label>To Date</mat-label>
-          <input matInput type="date" [(ngModel)]="toDate">
+          <input matInput type="date" [(ngModel)]="toDate" (change)="activePreset = 'custom'">
           <mat-icon matSuffix>calendar_today</mat-icon>
         </mat-form-field>
         <button mat-raised-button class="btn-load" (click)="loadReport()" [disabled]="loading">
@@ -161,6 +168,10 @@
       </mat-card-header>
       <mat-divider></mat-divider>
       <mat-card-content>
+        <div *ngIf="!data.expenseBreakdown || data.expenseBreakdown.length === 0" class="pl-row">
+          <span class="pl-label" style="color: #64748b;">No expenses recorded in this period</span>
+          <span class="pl-value">৳0.00</span>
+        </div>
         <div *ngFor="let exp of data.expenseBreakdown" class="pl-row expense-row">
           <span class="pl-label">{{ exp.categoryName }}</span>
           <span class="pl-value negative">(৳{{ exp.amount | number:'1.2-2' }})</span>
@@ -199,6 +210,22 @@
           <span class="status-text">
             {{ data.netProfit > 0 ? '✅ Profitable' : data.netProfit < 0 ? '❌ Loss' : '⚖️ Break Even' }}
           </span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- ═══ Financial Overview Chart ═══ -->
+    <mat-card class="section-card chart-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>bar_chart</mat-icon>
+          Financial Overview
+        </mat-card-title>
+      </mat-card-header>
+      <mat-divider></mat-divider>
+      <mat-card-content>
+        <div class="pl-chart-box">
+          <canvas #plChartCanvas></canvas>
         </div>
       </mat-card-content>
     </mat-card>

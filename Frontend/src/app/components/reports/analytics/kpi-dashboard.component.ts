@@ -39,7 +39,7 @@ import { ExportService, ExportColumn } from '../../../core/services/export.servi
         <div class="header-right">
           <div class="update-time" *ngIf="data">
             <mat-icon>schedule</mat-icon>
-            <span>Updated: {{ data?.updatedAt || 'Just now' }}</span>
+            <span>Updated: {{ data.updatedAt || 'Just now' }}</span>
           </div>
           <button mat-stroked-button (click)="exportCSV()" [disabled]="!data || loading" matTooltip="Export as CSV">
             <mat-icon>text_snippet</mat-icon> CSV

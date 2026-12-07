@@ -1,6 +1,6 @@
 // src/app/components/reports/sales/sales-report.component.ts
 
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -17,22 +17,20 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatChipsModule } from '@angular/material/chips';
+import { Chart, registerables } from 'chart.js';
 import { ToastService } from '../../../core/services/toast.service';
 import { ExportService, ExportColumn } from '../../../core/services/export.service';
-import { 
-  ReportService, 
+import {
+  ReportService,
   DailySalesReportDto,
   MonthlySalesReportDto,
   YearlySalesReportDto,
   SalesSummaryDto,
-  // ✅ Other Report DTOs
-  PurchaseReportDto,
-  SupplierDueReportDto,
-  CustomerDueReportDto,
-  StockReportDto,
-  ExpenseReportDto,
-  ProfitLossReportDto
+  ProductSalesReportDto,
+  PaymentMethodReportDto
 } from '../../../core/services/report.service';
+
+Chart.register(...registerables);
 
 @Component({
   selector: 'app-sales-report',
@@ -48,10 +46,19 @@ import {
   templateUrl: './sales-report.component.html',
   styleUrls: ['./sales-report.component.css']
 })
-export class SalesReportComponent implements OnInit {
+export class SalesReportComponent implements OnInit, OnDestroy {
+  @ViewChild('monthlyChartCanvas') monthlyChartCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('yearlyChartCanvas') yearlyChartCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('rangeChartCanvas') rangeChartCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('paymentChartCanvas') paymentChartCanvas?: ElementRef<HTMLCanvasElement>;
 
-  // ─── Global Loading ─────────────────────────────────────
+  private monthlyChart: Chart | null = null;
+  private yearlyChart: Chart | null = null;
+  private rangeChart: Chart | null = null;
+  private paymentChart: Chart | null = null;
+
   loading = false;
+  isExporting = false;
 
   // ─── Daily ──────────────────────────────────────────
   dailyDate: string = '';
@@ -66,92 +73,45 @@ export class SalesReportComponent implements OnInit {
   monthlyMonth: number = new Date().getMonth() + 1;
   monthlyData: MonthlySalesReportDto | null = null;
   monthlyLoading = false;
-  monthlyInvoiceDetails: any[] = [];
-  monthlyInvoiceColumns = ['date', 'invoiceNo', 'customer', 'total', 'paid', 'due', 'status'];
-  monthlyInvoiceDataSource = new MatTableDataSource<any>([]);
 
   // ─── Yearly ─────────────────────────────────────────
   yearlyYear: number = new Date().getFullYear();
   yearlyData: YearlySalesReportDto | null = null;
   yearlyLoading = false;
-  yearlyInvoiceDetails: any[] = [];
-  yearlyInvoiceColumns = ['month', 'invoiceNo', 'date', 'customer', 'total', 'paid', 'due'];
-  yearlyInvoiceDataSource = new MatTableDataSource<any>([]);
 
   // ─── Range ──────────────────────────────────────────
   fromDate: string = '';
   toDate: string = '';
+  rangePreset: 'today' | 'week' | 'month' | 'lastMonth' | 'custom' = 'month';
   rangeData: SalesSummaryDto[] = [];
   rangeLoading = false;
   rangeTotalRevenue = 0;
   rangeTotalOrders = 0;
   rangeTotalPaid = 0;
   rangeTotalDue = 0;
-  rangeInvoiceDetails: any[] = [];
-  rangeInvoiceColumns = ['date', 'invoiceNo', 'customer', 'total', 'discount', 'netTotal', 'paid', 'due', 'status'];
-  rangeInvoiceDataSource = new MatTableDataSource<any>([]);
 
-  // ─── Purchase Report ──────────────────────────────────────
-  purchaseFromDate: string = '';
-  purchaseToDate: string = '';
-  purchaseData: PurchaseReportDto | null = null;
-  purchaseLoading = false;
-  purchaseInvoiceColumns = ['purchaseNo', 'supplierName', 'purchaseDate', 'grandTotal', 'paidAmount', 'dueAmount', 'status'];
-  purchaseInvoiceDataSource = new MatTableDataSource<any>([]);
+  // ─── Product Wise ───────────────────────────────────
+  productFromDate: string = '';
+  productToDate: string = '';
+  productSearch: string = '';
+  productSalesData: ProductSalesReportDto[] = [];
+  filteredProductSales: ProductSalesReportDto[] = [];
+  productLoading = false;
+  productColumns = ['productName', 'categoryName', 'totalQty', 'totalSales', 'totalCOGS', 'grossProfit', 'profitMargin'];
 
-  // ─── Supplier Due Report ──────────────────────────────────
-  supplierDueData: SupplierDueReportDto[] = [];
-  supplierDueLoading = false;
-  supplierDueColumns = ['supplierName', 'phone', 'openingDue', 'totalPurchase', 'totalPaid', 'currentDue'];
+  // ─── Payment Wise ───────────────────────────────────
+  paymentFromDate: string = '';
+  paymentToDate: string = '';
+  paymentData: PaymentMethodReportDto[] = [];
+  paymentLoading = false;
+  paymentColumns = ['paymentMethodName', 'totalTransactions', 'totalAmount', 'percentage'];
 
-  // ─── Customer Due Report ──────────────────────────────────
-  customerDueData: CustomerDueReportDto[] = [];
-  customerDueLoading = false;
-  customerDueColumns = ['customerName', 'phone', 'openingDue', 'totalSale', 'totalPaid', 'currentDue'];
+  activeTab: 'daily' | 'monthly' | 'yearly' | 'range' | 'by-product' | 'by-payment' = 'daily';
 
-  // ─── Stock Report ─────────────────────────────────────────
-  stockData: StockReportDto[] = [];
-  stockLoading = false;
-  stockColumns = ['productName', 'categoryName', 'currentStock', 'reorderLevel', 'stockValue', 'status'];
-
-  // ─── Expense Report ───────────────────────────────────────
-  expenseFromDate: string = '';
-  expenseToDate: string = '';
-  expenseData: ExpenseReportDto | null = null;
-  expenseLoading = false;
-  expenseColumns = ['expenseNo', 'categoryName', 'title', 'amount', 'expenseDate', 'paymentMethod'];
-
-  // ─── Profit & Loss Report ─────────────────────────────────
-  plFromDate: string = '';
-  plToDate: string = '';
-  plData: ProfitLossReportDto | null = null;
-  plLoading = false;
-
-  // ─── Active Tab ─────────────────────────────────────
-  activeTab: 'daily' | 'monthly' | 'yearly' | 'range' | 'purchase' | 'supplier-due' | 'customer-due' | 'stock' | 'expense' | 'profit-loss' = 'daily';
-
-  // ─── Table Columns ──────────────────────────────────
   displayedColumns = ['label', 'totalInvoices', 'grandTotal', 'paidAmount', 'dueAmount'];
   yearlyColumns = ['monthName', 'totalOrders', 'totalSales', 'totalProfit'];
-  dailyHourlyColumns = ['hourLabel', 'invoices', 'amount'];
   dailyProductColumns = ['productName', 'qty', 'amount'];
-
-  // ─── Years for Dropdown ─────────────────────────────
   years: number[] = [];
-
-  // ─── Report Types for Dropdown ────────────────────────────
-  reportTypes = [
-    { value: 'sales', label: 'Sales Report' },
-    { value: 'purchase', label: 'Purchase Report' },
-    { value: 'stock', label: 'Stock Report' },
-    { value: 'expense', label: 'Expense Report' },
-    { value: 'profit-loss', label: 'Profit & Loss' },
-    { value: 'customer-due', label: 'Customer Due' },
-    { value: 'supplier-due', label: 'Supplier Due' }
-  ];
-
-  // ─── Export Buttons ─────────────────────────────────
-  isExporting = false;
 
   constructor(
     private reportService: ReportService,
@@ -166,19 +126,24 @@ export class SalesReportComponent implements OnInit {
 
   ngOnInit(): void {
     const today = new Date();
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
     this.dailyDate = this.formatDate(today);
-    this.fromDate = this.formatDate(today);
+    this.fromDate = this.formatDate(monthStart);
     this.toDate = this.formatDate(today);
-    this.purchaseFromDate = this.formatDate(today);
-    this.purchaseToDate = this.formatDate(today);
-    this.expenseFromDate = this.formatDate(today);
-    this.expenseToDate = this.formatDate(today);
-    this.plFromDate = this.formatDate(today);
-    this.plToDate = this.formatDate(today);
+    this.productFromDate = this.formatDate(monthStart);
+    this.productToDate = this.formatDate(today);
+    this.paymentFromDate = this.formatDate(monthStart);
+    this.paymentToDate = this.formatDate(today);
     this.loadDaily();
   }
 
-  // ─── Helper: Date Format ──────────────────────────────
+  ngOnDestroy(): void {
+    this.monthlyChart?.destroy();
+    this.yearlyChart?.destroy();
+    this.rangeChart?.destroy();
+    this.paymentChart?.destroy();
+  }
+
   private formatDate(date: Date): string {
     const day = String(date.getDate()).padStart(2, '0');
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -186,16 +151,28 @@ export class SalesReportComponent implements OnInit {
     return `${year}-${month}-${day}`;
   }
 
-  public formatDateDisplay(dateStr: string): string {
-    if (!dateStr) return '';
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  setRangePreset(preset: 'today' | 'week' | 'month' | 'lastMonth'): void {
+    this.rangePreset = preset;
+    const today = new Date();
+    if (preset === 'today') {
+      this.fromDate = this.formatDate(today);
+      this.toDate = this.formatDate(today);
+    } else if (preset === 'week') {
+      const s = new Date(today);
+      s.setDate(today.getDate() - 6);
+      this.fromDate = this.formatDate(s);
+      this.toDate = this.formatDate(today);
+    } else if (preset === 'month') {
+      this.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+      this.toDate = this.formatDate(today);
+    } else {
+      this.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+      this.toDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 0));
     }
-    return dateStr;
+    this.loadRange();
   }
 
-  public getMonthName(month: number): string {
+  getMonthName(month: number): string {
     const monthNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
       'July', 'August', 'September', 'October', 'November', 'December'
@@ -203,138 +180,65 @@ export class SalesReportComponent implements OnInit {
     return monthNames[month - 1] || '';
   }
 
-  public getHourLabel(hour: number): string {
-    if (hour === 0) return '12:00 AM';
-    if (hour < 12) return `${hour}:00 AM`;
-    if (hour === 12) return '12:00 PM';
-    return `${hour - 12}:00 PM`;
-  }
-
-  // ─── Hourly Sales Helpers ──────────────────────────────
+  // ─── Hourly Helpers ──────────────────────────────────
   getPeakHour(): string {
-    if (!this.dailyData?.hourlySales || this.dailyData.hourlySales.length === 0) {
-      return '';
-    }
-    const peak = this.dailyData.hourlySales.reduce((max, item) => 
-      item.amount > max.amount ? item : max
-    );
+    if (!this.dailyData?.hourlySales || this.dailyData.hourlySales.length === 0) return '';
+    const peak = this.dailyData.hourlySales.reduce((max, item) => item.amount > max.amount ? item : max);
     return peak.amount > 0 ? peak.hourLabel : '';
   }
 
   getBarHeight(amount: number): number {
-    if (!this.dailyData?.hourlySales || this.dailyData.hourlySales.length === 0) {
-      return 0;
-    }
+    if (!this.dailyData?.hourlySales || this.dailyData.hourlySales.length === 0) return 0;
     const max = Math.max(...this.dailyData.hourlySales.map(h => h.amount));
     if (max === 0) return 0;
     return Math.max((amount / max) * 100, 5);
   }
 
   getBarColor(amount: number): string {
-    if (amount === 0) return '#e2e8f0';
-    if (!this.dailyData?.hourlySales || this.dailyData.hourlySales.length === 0) {
-      return '#e2e8f0';
-    }
+    if (amount === 0 || !this.dailyData?.hourlySales?.length) return '#e2e8f0';
     const max = Math.max(...this.dailyData.hourlySales.map(h => h.amount));
     if (max === 0) return '#e2e8f0';
     const ratio = amount / max;
-    if (ratio > 0.7) return '#1a237e';
-    if (ratio > 0.4) return '#283593';
-    if (ratio > 0.2) return '#5c6bc0';
-    return '#9fa8da';
+    if (ratio > 0.7) return '#312e81';
+    if (ratio > 0.4) return '#4f46e5';
+    if (ratio > 0.2) return '#6366f1';
+    return '#a5b4fc';
   }
 
   getAvgHourlySales(): number {
-    if (!this.dailyData?.hourlySales || this.dailyData.hourlySales.length === 0) {
-      return 0;
-    }
-    const total = this.dailyData.hourlySales.reduce((sum, h) => sum + h.amount, 0);
-    return total / this.dailyData.hourlySales.length;
+    if (!this.dailyData?.hourlySales?.length) return 0;
+    const active = this.dailyData.hourlySales.filter(h => h.amount > 0);
+    if (active.length === 0) return 0;
+    return active.reduce((sum, h) => sum + h.amount, 0) / active.length;
   }
 
   getActiveHours(): number {
-    if (!this.dailyData?.hourlySales) return 0;
-    return this.dailyData.hourlySales.filter(h => h.amount > 0).length;
+    return this.dailyData?.hourlySales?.filter(h => h.amount > 0).length || 0;
   }
 
-  // ─── Load Data ──────────────────────────────────────────
+  // ─── Tab & Data Loading ─────────────────────────────
   loadData(): void {
     switch (this.activeTab) {
-      case 'daily':
-        this.loadDaily();
-        break;
-      case 'monthly':
-        this.loadMonthly();
-        break;
-      case 'yearly':
-        this.loadYearly();
-        break;
-      case 'range':
-        this.loadRange();
-        break;
-      case 'purchase':
-        this.loadPurchaseReport();
-        break;
-      case 'supplier-due':
-        this.loadSupplierDue();
-        break;
-      case 'customer-due':
-        this.loadCustomerDue();
-        break;
-      case 'stock':
-        this.loadStockReport();
-        break;
-      case 'expense':
-        this.loadExpenseReport();
-        break;
-      case 'profit-loss':
-        this.loadProfitLoss();
-        break;
+      case 'daily': this.loadDaily(); break;
+      case 'monthly': this.loadMonthly(); break;
+      case 'yearly': this.loadYearly(); break;
+      case 'range': this.loadRange(); break;
+      case 'by-product': this.loadByProduct(); break;
+      case 'by-payment': this.loadByPayment(); break;
     }
   }
 
-  // ─── Tab Change ──────────────────────────────────────
   onTabChange(index: number): void {
-    const tabs = ['daily', 'monthly', 'yearly', 'range', 'purchase', 'supplier-due', 'customer-due', 'stock', 'expense', 'profit-loss'];
-    this.activeTab = tabs[index] as any;
-    
-    switch (this.activeTab) {
-      case 'daily':
-        if (!this.dailyData) this.loadDaily();
-        break;
-      case 'monthly':
-        if (!this.monthlyData) this.loadMonthly();
-        break;
-      case 'yearly':
-        if (!this.yearlyData) this.loadYearly();
-        break;
-      case 'range':
-        if (this.rangeData.length === 0) this.loadRange();
-        break;
-      case 'purchase':
-        if (!this.purchaseData) this.loadPurchaseReport();
-        break;
-      case 'supplier-due':
-        if (this.supplierDueData.length === 0) this.loadSupplierDue();
-        break;
-      case 'customer-due':
-        if (this.customerDueData.length === 0) this.loadCustomerDue();
-        break;
-      case 'stock':
-        if (this.stockData.length === 0) this.loadStockReport();
-        break;
-      case 'expense':
-        if (!this.expenseData) this.loadExpenseReport();
-        break;
-      case 'profit-loss':
-        if (!this.plData) this.loadProfitLoss();
-        break;
-    }
-  }
+    const tabs: typeof this.activeTab[] = ['daily', 'monthly', 'yearly', 'range', 'by-product', 'by-payment'];
+    this.activeTab = tabs[index] || 'daily';
 
-  // ═══════════════════════════════════════════════════════════════
-  //  📈 SALES REPORTS
-  // ═══════════════════════════════════════════════════════════════
+    if (this.activeTab === 'daily' && !this.dailyData) this.loadDaily();
+    else if (this.activeTab === 'monthly' && !this.monthlyData) this.loadMonthly();
+    else if (this.activeTab === 'yearly' && !this.yearlyData) this.loadYearly();
+    else if (this.activeTab === 'range' && this.rangeData.length === 0) this.loadRange();
+    else if (this.activeTab === 'by-product' && this.productSalesData.length === 0) this.loadByProduct();
+    else if (this.activeTab === 'by-payment' && this.paymentData.length === 0) this.loadByPayment();
+  }
 
   loadDaily(): void {
     if (!this.dailyDate) return;
@@ -344,56 +248,35 @@ export class SalesReportComponent implements OnInit {
       next: (res) => {
         this.dailyLoading = false;
         this.loading = false;
-        if (res.success) {
+        if (res.success && res.data) {
           this.dailyData = res.data;
-          this.loadDailyInvoiceDetails();
-          this.toast.success('Daily report loaded.');
+          this.buildDailyInvoices();
         } else {
           this.toast.error(res.message || 'Failed to load daily report.');
         }
       },
-      error: () => { 
-        this.dailyLoading = false; 
+      error: () => {
+        this.dailyLoading = false;
         this.loading = false;
-        this.toast.error('Failed to load daily report.'); 
+        this.toast.error('Failed to load daily report.');
       }
     });
   }
 
-  loadDailyInvoiceDetails(): void {
-    if (!this.dailyData) {
-      this.dailyInvoiceDetails = [];
-      this.dailyInvoiceDataSource.data = [];
-      return;
-    }
-    const invoices = (this.dailyData as any).invoices || [];
-    if (invoices.length > 0) {
-      this.dailyInvoiceDetails = invoices.map((inv: any) => ({
-        invoiceNo: inv.invoiceNo || 'N/A',
-        time: inv.time || new Date(inv.saleDate || Date.now()).toLocaleTimeString(),
-        customer: inv.customerName || 'Walk-in',
-        total: inv.grandTotal || 0,
-        discount: inv.discountAmount || 0,
-        netTotal: (inv.grandTotal || 0) - (inv.discountAmount || 0),
-        paid: inv.paidAmount || 0,
-        due: inv.dueAmount || 0,
-        status: inv.dueAmount > 0 ? 'Due' : 'Completed'
-      }));
-      this.dailyInvoiceDataSource.data = this.dailyInvoiceDetails;
-    } else {
-      this.dailyInvoiceDetails = [{
-        invoiceNo: 'SUMMARY',
-        time: '',
-        customer: 'Total',
-        total: this.dailyData.totalSales || 0,
-        discount: this.dailyData.totalDiscount || 0,
-        netTotal: this.dailyData.netSales || 0,
-        paid: this.dailyData.totalPaid || 0,
-        due: this.dailyData.totalDue || 0,
-        status: this.dailyData.totalDue > 0 ? 'Due' : 'Completed'
-      }];
-      this.dailyInvoiceDataSource.data = this.dailyInvoiceDetails;
-    }
+  private buildDailyInvoices(): void {
+    const invoices = (this.dailyData as any)?.invoices || [];
+    this.dailyInvoiceDetails = invoices.map((inv: any) => ({
+      invoiceNo: inv.invoiceNo || 'N/A',
+      time: inv.saleDate ? new Date(inv.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-',
+      customer: inv.customerName || 'Walk-in',
+      total: inv.subTotal ?? inv.grandTotal ?? 0,
+      discount: inv.discountAmount || 0,
+      netTotal: inv.grandTotal || 0,
+      paid: inv.paidAmount || 0,
+      due: inv.dueAmount || 0,
+      status: (inv.dueAmount || 0) > 0 ? 'Due' : 'Completed'
+    }));
+    this.dailyInvoiceDataSource.data = this.dailyInvoiceDetails;
   }
 
   loadMonthly(): void {
@@ -403,73 +286,44 @@ export class SalesReportComponent implements OnInit {
       next: (res) => {
         this.monthlyLoading = false;
         this.loading = false;
-        if (res.success) {
+        if (res.success && res.data) {
           this.monthlyData = res.data;
-          this.loadMonthlyInvoiceDetails();
-          this.toast.success('Monthly report loaded.');
+          setTimeout(() => this.renderMonthlyChart(), 60);
         } else {
           this.toast.error(res.message || 'Failed to load monthly report.');
         }
       },
-      error: () => { 
-        this.monthlyLoading = false; 
+      error: () => {
+        this.monthlyLoading = false;
         this.loading = false;
-        this.toast.error('Failed to load monthly report.'); 
+        this.toast.error('Failed to load monthly report.');
       }
     });
   }
 
-  loadMonthlyInvoiceDetails(): void {
-  if (!this.monthlyData) {
-    this.monthlyInvoiceDetails = [];
-    this.monthlyInvoiceDataSource.data = [];
-    return;
+  private renderMonthlyChart(): void {
+    const canvas = this.monthlyChartCanvas?.nativeElement;
+    if (!canvas || !this.monthlyData?.dailySales?.length) return;
+    this.monthlyChart?.destroy();
+    this.monthlyChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: this.monthlyData.dailySales.map(d => d.label),
+        datasets: [{
+          label: 'Daily Sales (৳)',
+          data: this.monthlyData.dailySales.map(d => d.grandTotal),
+          backgroundColor: '#4f46e5',
+          borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
   }
-  
-  const invoices = (this.monthlyData as any).invoices || [];
-  
-  if (invoices.length > 0) {
-    this.monthlyInvoiceDetails = invoices.map((inv: any) => ({
-      date: new Date(inv.saleDate || Date.now()).toLocaleDateString(),
-      invoiceNo: inv.invoiceNo || inv.invoiceNumber || 'N/A',
-      customer: inv.customerName || inv.customer || 'Walk-in',
-      total: inv.grandTotal || inv.total || 0,
-      paid: inv.paidAmount || inv.paid || 0,
-      due: inv.dueAmount || inv.due || 0,
-      status: (inv.dueAmount || inv.due || 0) > 0 ? 'Due' : 'Completed'
-    }));
-    this.monthlyInvoiceDataSource.data = this.monthlyInvoiceDetails;
-  } else {
-    const dailySales = this.monthlyData.dailySales || [];
-    if (dailySales.length > 0) {
-      this.monthlyInvoiceDetails = dailySales.map((day: any) => ({
-        date: day.label || day.date || 'N/A',
-        invoiceNo: 'SUMMARY',
-        customer: `${day.totalInvoices || 0} invoices`,
-        total: day.grandTotal || day.totalSales || 0,
-        paid: day.paidAmount || 0,
-        due: day.dueAmount || 0,
-        status: (day.dueAmount || 0) > 0 ? 'Due' : 'Completed'
-      }));
-    } else {
-      // ✅ Fix: Use totalSales and safe access with nullish coalescing
-      const totalSales = this.monthlyData.totalSales ?? 0;
-      const totalPaid = this.monthlyData.totalPaid ?? totalSales;  // ✅ Safe access
-      const totalDue = this.monthlyData.totalDue ?? 0;            // ✅ Safe access with default 0
-      
-      this.monthlyInvoiceDetails = [{
-        date: this.getMonthName(this.monthlyMonth),
-        invoiceNo: 'SUMMARY',
-        customer: 'Total',
-        total: totalSales,
-        paid: totalPaid,
-        due: totalDue,
-        status: totalDue > 0 ? 'Due' : 'Completed'  // ✅ Now safe
-      }];
-    }
-    this.monthlyInvoiceDataSource.data = this.monthlyInvoiceDetails;
-  }
-}
 
   loadYearly(): void {
     this.yearlyLoading = true;
@@ -478,65 +332,50 @@ export class SalesReportComponent implements OnInit {
       next: (res) => {
         this.yearlyLoading = false;
         this.loading = false;
-        if (res.success) {
+        if (res.success && res.data) {
           this.yearlyData = res.data;
-          this.loadYearlyInvoiceDetails();
-          this.toast.success('Yearly report loaded.');
+          setTimeout(() => this.renderYearlyChart(), 60);
         } else {
           this.toast.error(res.message || 'Failed to load yearly report.');
         }
       },
-      error: () => { 
-        this.yearlyLoading = false; 
+      error: () => {
+        this.yearlyLoading = false;
         this.loading = false;
-        this.toast.error('Failed to load yearly report.'); 
+        this.toast.error('Failed to load yearly report.');
       }
     });
   }
 
-  loadYearlyInvoiceDetails(): void {
-    if (!this.yearlyData) {
-      this.yearlyInvoiceDetails = [];
-      this.yearlyInvoiceDataSource.data = [];
-      return;
-    }
-    const invoices = (this.yearlyData as any).invoices || [];
-    if (invoices.length > 0) {
-      this.yearlyInvoiceDetails = invoices.map((inv: any) => ({
-        month: new Date(inv.saleDate || Date.now()).toLocaleString('en', { month: 'short' }),
-        invoiceNo: inv.invoiceNo || 'N/A',
-        date: new Date(inv.saleDate || Date.now()).toLocaleDateString(),
-        customer: inv.customerName || 'Walk-in',
-        total: inv.grandTotal || 0,
-        paid: inv.paidAmount || 0,
-        due: inv.dueAmount || 0
-      }));
-      this.yearlyInvoiceDataSource.data = this.yearlyInvoiceDetails;
-    } else {
-      const monthlySales = this.yearlyData.monthlySales || [];
-      if (monthlySales.length > 0) {
-        this.yearlyInvoiceDetails = monthlySales.map((month: any) => ({
-          month: month.monthName || 'N/A',
-          invoiceNo: 'SUMMARY',
-          date: `${month.totalOrders || 0} orders`,
-          customer: 'Total',
-          total: month.totalSales || 0,
-          paid: 0,
-          due: 0
-        }));
-      } else {
-        this.yearlyInvoiceDetails = [{
-          month: `Year ${this.yearlyYear}`,
-          invoiceNo: 'SUMMARY',
-          date: `${this.yearlyData.totalOrders || 0} orders`,
-          customer: 'Total',
-          total: this.yearlyData.totalSales || 0,
-          paid: 0,
-          due: 0
-        }];
+  private renderYearlyChart(): void {
+    const canvas = this.yearlyChartCanvas?.nativeElement;
+    if (!canvas || !this.yearlyData?.monthlySales?.length) return;
+    this.yearlyChart?.destroy();
+    this.yearlyChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: this.yearlyData.monthlySales.map(m => m.monthName.slice(0, 3)),
+        datasets: [
+          {
+            label: 'Sales (৳)',
+            data: this.yearlyData.monthlySales.map(m => m.totalSales),
+            backgroundColor: '#4f46e5',
+            borderRadius: 5
+          },
+          {
+            label: 'Gross Profit (৳)',
+            data: this.yearlyData.monthlySales.map(m => m.totalProfit),
+            backgroundColor: '#10b981',
+            borderRadius: 5
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } }
       }
-      this.yearlyInvoiceDataSource.data = this.yearlyInvoiceDetails;
-    }
+    });
   }
 
   loadRange(): void {
@@ -551,697 +390,246 @@ export class SalesReportComponent implements OnInit {
         this.rangeLoading = false;
         this.loading = false;
         if (res.success) {
-          this.rangeData = res.data;
-          this.calculateRangeTotals();
-          this.loadRangeInvoiceDetails();
-          this.toast.success('Range report loaded.');
+          this.rangeData = res.data || [];
+          this.rangeTotalOrders = this.rangeData.reduce((s, d) => s + d.totalInvoices, 0);
+          this.rangeTotalRevenue = this.rangeData.reduce((s, d) => s + d.grandTotal, 0);
+          this.rangeTotalPaid = this.rangeData.reduce((s, d) => s + d.paidAmount, 0);
+          this.rangeTotalDue = this.rangeData.reduce((s, d) => s + d.dueAmount, 0);
+          setTimeout(() => this.renderRangeChart(), 60);
         } else {
           this.toast.error(res.message || 'Failed to load range report.');
         }
       },
-      error: () => { 
-        this.rangeLoading = false; 
+      error: () => {
+        this.rangeLoading = false;
         this.loading = false;
-        this.toast.error('Failed to load range report.'); 
+        this.toast.error('Failed to load range report.');
       }
     });
   }
 
-  loadRangeInvoiceDetails(): void {
-    if (this.rangeData.length === 0) {
-      this.rangeInvoiceDetails = [];
-      this.rangeInvoiceDataSource.data = [];
-      return;
-    }
-    const allInvoices: any[] = [];
-    this.rangeData.forEach((day: any) => {
-      const invoices = day.invoices || [];
-      if (invoices.length > 0) {
-        invoices.forEach((inv: any) => {
-          allInvoices.push({
-            date: day.label || new Date(inv.saleDate || Date.now()).toLocaleDateString(),
-            invoiceNo: inv.invoiceNo || 'N/A',
-            customer: inv.customerName || 'Walk-in',
-            total: inv.grandTotal || 0,
-            discount: inv.discountAmount || 0,
-            netTotal: (inv.grandTotal || 0) - (inv.discountAmount || 0),
-            paid: inv.paidAmount || 0,
-            due: inv.dueAmount || 0,
-            status: inv.dueAmount > 0 ? 'Due' : 'Completed'
-          });
-        });
-      } else {
-        allInvoices.push({
-          date: day.label || 'N/A',
-          invoiceNo: 'SUMMARY',
-          customer: `${day.totalInvoices || 0} invoices`,
-          total: day.grandTotal || 0,
-          discount: 0,
-          netTotal: day.grandTotal || 0,
-          paid: day.paidAmount || 0,
-          due: day.dueAmount || 0,
-          status: day.dueAmount > 0 ? 'Due' : 'Completed'
-        });
+  private renderRangeChart(): void {
+    const canvas = this.rangeChartCanvas?.nativeElement;
+    if (!canvas || this.rangeData.length === 0) return;
+    this.rangeChart?.destroy();
+    this.rangeChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: this.rangeData.map(d => d.label),
+        datasets: [{
+          label: 'Revenue (৳)',
+          data: this.rangeData.map(d => d.grandTotal),
+          borderColor: '#4f46e5',
+          backgroundColor: 'rgba(79, 70, 229, 0.12)',
+          fill: true,
+          tension: 0.35
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
       }
     });
-    this.rangeInvoiceDetails = allInvoices;
-    this.rangeInvoiceDataSource.data = allInvoices;
   }
 
-  private calculateRangeTotals(): void {
-    this.rangeTotalOrders = this.rangeData.reduce((sum, d) => sum + d.totalInvoices, 0);
-    this.rangeTotalRevenue = this.rangeData.reduce((sum, d) => sum + d.grandTotal, 0);
-    this.rangeTotalPaid = this.rangeData.reduce((sum, d) => sum + d.paidAmount, 0);
-    this.rangeTotalDue = this.rangeData.reduce((sum, d) => sum + d.dueAmount, 0);
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  🛒 PURCHASE REPORT
-  // ═══════════════════════════════════════════════════════════════
-
-  loadPurchaseReport(): void {
-    if (!this.purchaseFromDate || !this.purchaseToDate) {
+  loadByProduct(): void {
+    if (!this.productFromDate || !this.productToDate) {
       this.toast.warning('Please select both dates.');
       return;
     }
-    this.purchaseLoading = true;
+    this.productLoading = true;
     this.loading = true;
-    this.reportService.getPurchaseReport(this.purchaseFromDate, this.purchaseToDate).subscribe({
+    this.reportService.getSalesByProduct(this.productFromDate, this.productToDate).subscribe({
       next: (res) => {
-        this.purchaseLoading = false;
+        this.productLoading = false;
         this.loading = false;
         if (res.success) {
-          this.purchaseData = res.data;
-          this.purchaseInvoiceDataSource.data = res.data.items || [];
-          this.toast.success('Purchase report loaded.');
+          this.productSalesData = res.data || [];
+          this.filterProducts();
         } else {
-          this.toast.error(res.message || 'Failed to load purchase report.');
+          this.toast.error(res.message || 'Failed to load product sales.');
         }
       },
       error: () => {
-        this.purchaseLoading = false;
+        this.productLoading = false;
         this.loading = false;
-        this.toast.error('Failed to load purchase report.');
+        this.toast.error('Failed to load product sales.');
       }
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  👤 SUPPLIER DUE
-  // ═══════════════════════════════════════════════════════════════
-
-  loadSupplierDue(): void {
-    this.supplierDueLoading = true;
-    this.loading = true;
-    this.reportService.getSupplierDueReport().subscribe({
-      next: (res) => {
-        this.supplierDueLoading = false;
-        this.loading = false;
-        if (res.success) {
-          this.supplierDueData = res.data || [];
-          this.toast.success('Supplier due report loaded.');
-        } else {
-          this.toast.error(res.message || 'Failed to load supplier due report.');
-        }
-      },
-      error: () => {
-        this.supplierDueLoading = false;
-        this.loading = false;
-        this.toast.error('Failed to load supplier due report.');
-      }
-    });
+  filterProducts(): void {
+    const kw = this.productSearch.toLowerCase().trim();
+    if (!kw) {
+      this.filteredProductSales = [...this.productSalesData];
+      return;
+    }
+    this.filteredProductSales = this.productSalesData.filter(p =>
+      p.productName.toLowerCase().includes(kw) ||
+      p.categoryName.toLowerCase().includes(kw)
+    );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  👤 CUSTOMER DUE
-  // ═══════════════════════════════════════════════════════════════
-
-  loadCustomerDue(): void {
-    this.customerDueLoading = true;
-    this.loading = true;
-    this.reportService.getCustomerDueReport().subscribe({
-      next: (res) => {
-        this.customerDueLoading = false;
-        this.loading = false;
-        if (res.success) {
-          this.customerDueData = res.data || [];
-          this.toast.success('Customer due report loaded.');
-        } else {
-          this.toast.error(res.message || 'Failed to load customer due report.');
-        }
-      },
-      error: () => {
-        this.customerDueLoading = false;
-        this.loading = false;
-        this.toast.error('Failed to load customer due report.');
-      }
-    });
+  get productTotalRevenue(): number {
+    return this.filteredProductSales.reduce((s, p) => s + p.totalSales, 0);
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  📦 STOCK REPORT
-  // ═══════════════════════════════════════════════════════════════
-
-  loadStockReport(): void {
-    this.stockLoading = true;
-    this.loading = true;
-    this.reportService.getStockReport().subscribe({
-      next: (res) => {
-        this.stockLoading = false;
-        this.loading = false;
-        if (res.success) {
-          this.stockData = res.data || [];
-          this.toast.success('Stock report loaded.');
-        } else {
-          this.toast.error(res.message || 'Failed to load stock report.');
-        }
-      },
-      error: () => {
-        this.stockLoading = false;
-        this.loading = false;
-        this.toast.error('Failed to load stock report.');
-      }
-    });
+  get productTotalProfit(): number {
+    return this.filteredProductSales.reduce((s, p) => s + p.grossProfit, 0);
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  💸 EXPENSE REPORT
-  // ═══════════════════════════════════════════════════════════════
+  get productTotalQty(): number {
+    return this.filteredProductSales.reduce((s, p) => s + p.totalQty, 0);
+  }
 
-  loadExpenseReport(): void {
-    if (!this.expenseFromDate || !this.expenseToDate) {
+  loadByPayment(): void {
+    if (!this.paymentFromDate || !this.paymentToDate) {
       this.toast.warning('Please select both dates.');
       return;
     }
-    this.expenseLoading = true;
+    this.paymentLoading = true;
     this.loading = true;
-    this.reportService.getExpenseReport(this.expenseFromDate, this.expenseToDate).subscribe({
+    this.reportService.getSalesByPayment(this.paymentFromDate, this.paymentToDate).subscribe({
       next: (res) => {
-        this.expenseLoading = false;
+        this.paymentLoading = false;
         this.loading = false;
         if (res.success) {
-          this.expenseData = res.data;
-          this.toast.success('Expense report loaded.');
+          this.paymentData = res.data || [];
+          setTimeout(() => this.renderPaymentChart(), 60);
         } else {
-          this.toast.error(res.message || 'Failed to load expense report.');
+          this.toast.error(res.message || 'Failed to load payment breakdown.');
         }
       },
       error: () => {
-        this.expenseLoading = false;
+        this.paymentLoading = false;
         this.loading = false;
-        this.toast.error('Failed to load expense report.');
+        this.toast.error('Failed to load payment breakdown.');
       }
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  💰 PROFIT & LOSS
-  // ═══════════════════════════════════════════════════════════════
-
-  loadProfitLoss(): void {
-    if (!this.plFromDate || !this.plToDate) {
-      this.toast.warning('Please select both dates.');
-      return;
-    }
-    this.plLoading = true;
-    this.loading = true;
-    this.reportService.getProfitLoss(this.plFromDate, this.plToDate).subscribe({
-      next: (res) => {
-        this.plLoading = false;
-        this.loading = false;
-        if (res.success) {
-          this.plData = res.data;
-          this.toast.success('Profit & Loss report loaded.');
-        } else {
-          this.toast.error(res.message || 'Failed to load profit & loss report.');
-        }
+  private renderPaymentChart(): void {
+    const canvas = this.paymentChartCanvas?.nativeElement;
+    if (!canvas || this.paymentData.length === 0) return;
+    this.paymentChart?.destroy();
+    this.paymentChart = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: this.paymentData.map(p => p.paymentMethodName),
+        datasets: [{
+          data: this.paymentData.map(p => p.totalAmount),
+          backgroundColor: ['#4f46e5', '#10b981', '#ec4899', '#f59e0b', '#0ea5e9', '#64748b'],
+          borderWidth: 2,
+          borderColor: '#ffffff'
+        }]
       },
-      error: () => {
-        this.plLoading = false;
-        this.loading = false;
-        this.toast.error('Failed to load profit & loss report.');
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%'
       }
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  📋 EXPORT FUNCTIONS
-  // ═══════════════════════════════════════════════════════════════
+  get paymentTotalAmount(): number {
+    return this.paymentData.reduce((s, p) => s + p.totalAmount, 0);
+  }
 
-  async exportPDF(): Promise<void> {
+  get paymentTotalTransactions(): number {
+    return this.paymentData.reduce((s, p) => s + p.totalTransactions, 0);
+  }
+
+  // ─── Exports ─────────────────────────────────────────
+  private getExportPayload(): { data: any[]; cols: ExportColumn[]; title: string; file: string } | null {
     switch (this.activeTab) {
       case 'daily':
-        await this.exportDailyPDF();
-        break;
+        if (!this.dailyData) return null;
+        return {
+          data: this.dailyInvoiceDetails.length > 0 ? this.dailyInvoiceDetails : [this.dailyData],
+          cols: [
+            { key: 'invoiceNo', label: 'Invoice' }, { key: 'time', label: 'Time' },
+            { key: 'customer', label: 'Customer' }, { key: 'netTotal', label: 'Net Total' },
+            { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
+          ],
+          title: `Daily Sales - ${this.dailyDate}`,
+          file: `Daily_Sales_${this.dailyDate}`
+        };
       case 'monthly':
-        await this.exportMonthlyPDF();
-        break;
+        if (!this.monthlyData) return null;
+        return {
+          data: this.monthlyData.dailySales || [],
+          cols: [
+            { key: 'label', label: 'Date' }, { key: 'totalInvoices', label: 'Invoices' },
+            { key: 'grandTotal', label: 'Grand Total' }, { key: 'paidAmount', label: 'Paid' }, { key: 'dueAmount', label: 'Due' }
+          ],
+          title: `Monthly Sales - ${this.monthlyData.monthName}`,
+          file: `Monthly_Sales_${this.monthlyYear}_${this.monthlyMonth}`
+        };
       case 'yearly':
-        await this.exportYearlyPDF();
-        break;
+        if (!this.yearlyData) return null;
+        return {
+          data: this.yearlyData.monthlySales || [],
+          cols: [
+            { key: 'monthName', label: 'Month' }, { key: 'totalOrders', label: 'Orders' },
+            { key: 'totalSales', label: 'Total Sales' }, { key: 'totalProfit', label: 'Profit' }
+          ],
+          title: `Yearly Sales - ${this.yearlyYear}`,
+          file: `Yearly_Sales_${this.yearlyYear}`
+        };
       case 'range':
-        await this.exportRangePDF();
-        break;
-      case 'purchase':
-        await this.exportPurchasePDF();
-        break;
-      case 'supplier-due':
-        await this.exportSupplierDuePDF();
-        break;
-      case 'customer-due':
-        await this.exportCustomerDuePDF();
-        break;
-      case 'stock':
-        await this.exportStockPDF();
-        break;
-      case 'expense':
-        await this.exportExpensePDF();
-        break;
-      case 'profit-loss':
-        await this.exportProfitLossPDF();
-        break;
+        if (this.rangeData.length === 0) return null;
+        return {
+          data: this.rangeData,
+          cols: [
+            { key: 'label', label: 'Date' }, { key: 'totalInvoices', label: 'Invoices' },
+            { key: 'grandTotal', label: 'Grand Total' }, { key: 'paidAmount', label: 'Paid' }, { key: 'dueAmount', label: 'Due' }
+          ],
+          title: `Sales Report (${this.fromDate} to ${this.toDate})`,
+          file: `Sales_Range_${this.fromDate}_to_${this.toDate}`
+        };
+      case 'by-product':
+        if (this.filteredProductSales.length === 0) return null;
+        return {
+          data: this.filteredProductSales,
+          cols: [
+            { key: 'productName', label: 'Product' }, { key: 'categoryName', label: 'Category' },
+            { key: 'totalQty', label: 'Qty' }, { key: 'totalSales', label: 'Sales' },
+            { key: 'grossProfit', label: 'Profit' }, { key: 'profitMargin', label: 'Margin (%)' }
+          ],
+          title: `Product Sales (${this.productFromDate} to ${this.productToDate})`,
+          file: `Sales_By_Product_${this.productFromDate}`
+        };
+      case 'by-payment':
+        if (this.paymentData.length === 0) return null;
+        return {
+          data: this.paymentData,
+          cols: [
+            { key: 'paymentMethodName', label: 'Method' }, { key: 'totalTransactions', label: 'Transactions' },
+            { key: 'totalAmount', label: 'Amount' }, { key: 'percentage', label: 'Share (%)' }
+          ],
+          title: `Payment Method Report (${this.paymentFromDate} to ${this.paymentToDate})`,
+          file: `Sales_By_Payment_${this.paymentFromDate}`
+        };
     }
+  }
+
+  async exportPDF(): Promise<void> {
+    const p = this.getExportPayload();
+    if (!p) { this.toast.warning('No data to export.'); return; }
+    await this.exportService.exportToPdf(p.data, p.cols, p.title, p.file);
   }
 
   async exportExcel(): Promise<void> {
-    switch (this.activeTab) {
-      case 'daily':
-        await this.exportDailyExcel();
-        break;
-      case 'monthly':
-        await this.exportMonthlyExcel();
-        break;
-      case 'yearly':
-        await this.exportYearlyExcel();
-        break;
-      case 'range':
-        await this.exportRangeExcel();
-        break;
-      case 'purchase':
-        await this.exportPurchaseExcel();
-        break;
-      case 'supplier-due':
-        await this.exportSupplierDueExcel();
-        break;
-      case 'customer-due':
-        await this.exportCustomerDueExcel();
-        break;
-      case 'stock':
-        await this.exportStockExcel();
-        break;
-      case 'expense':
-        await this.exportExpenseExcel();
-        break;
-      case 'profit-loss':
-        await this.exportProfitLossExcel();
-        break;
-    }
+    const p = this.getExportPayload();
+    if (!p) { this.toast.warning('No data to export.'); return; }
+    await this.exportService.exportToExcel(p.data, p.cols, p.file);
   }
 
-  async exportCSV(): Promise<void> {
-    switch (this.activeTab) {
-      case 'daily':
-        await this.exportDailyCSV();
-        break;
-      case 'monthly':
-        await this.exportMonthlyCSV();
-        break;
-      case 'yearly':
-        await this.exportYearlyCSV();
-        break;
-      case 'range':
-        await this.exportRangeCSV();
-        break;
-      case 'purchase':
-        await this.exportPurchaseCSV();
-        break;
-      case 'supplier-due':
-        await this.exportSupplierDueCSV();
-        break;
-      case 'customer-due':
-        await this.exportCustomerDueCSV();
-        break;
-      case 'stock':
-        await this.exportStockCSV();
-        break;
-      case 'expense':
-        await this.exportExpenseCSV();
-        break;
-      case 'profit-loss':
-        await this.exportProfitLossCSV();
-        break;
-    }
-  }
-
-  // ─── Daily Export ──────────────────────────────────────────────
-  async exportDailyPDF(): Promise<void> {
-    if (!this.dailyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.dailyInvoiceDetails.length > 0 ? this.dailyInvoiceDetails : [this.dailyData];
-    const cols: ExportColumn[] = [
-      { key: 'invoiceNo', label: 'Invoice' }, { key: 'time', label: 'Time' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'discount', label: 'Discount' }, { key: 'netTotal', label: 'Net' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToPdf(data, cols, `Daily Sales - ${this.dailyDate}`, `Daily_Sales_${this.dailyDate}`);
-  }
-
-  async exportMonthlyPDF(): Promise<void> {
-    if (!this.monthlyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.monthlyInvoiceDetails.length > 0 ? this.monthlyInvoiceDetails : this.monthlyData.dailySales || [];
-    const cols: ExportColumn[] = [
-      { key: 'date', label: 'Date' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToPdf(data, cols, `Monthly Sales - ${this.monthlyData.monthName} ${this.monthlyData.year}`, `Monthly_Sales_${this.monthlyYear}_${this.monthlyMonth}`);
-  }
-
-  async exportYearlyPDF(): Promise<void> {
-    if (!this.yearlyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.yearlyInvoiceDetails.length > 0 ? this.yearlyInvoiceDetails : this.yearlyData.monthlySales || [];
-    const cols: ExportColumn[] = [
-      { key: 'month', label: 'Month' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'date', label: 'Date' }, { key: 'customer', label: 'Customer' },
-      { key: 'total', label: 'Total' }, { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }
-    ];
-    await this.exportService.exportToPdf(data, cols, `Yearly Sales - ${this.yearlyYear}`, `Yearly_Sales_${this.yearlyYear}`);
-  }
-
-  async exportRangePDF(): Promise<void> {
-    if (this.rangeData.length === 0) { this.toast.warning('No data to export.'); return; }
-    const data = this.rangeInvoiceDetails.length > 0 ? this.rangeInvoiceDetails : this.rangeData;
-    const cols: ExportColumn[] = [
-      { key: 'date', label: 'Date' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'discount', label: 'Discount' }, { key: 'netTotal', label: 'Net' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToPdf(data, cols, `Sales Report ${this.fromDate} to ${this.toDate}`, `Sales_Report_${this.fromDate}_to_${this.toDate}`);
-  }
-
-  // ─── Purchase Export ────────────────────────────────────────────
-  async exportPurchasePDF(): Promise<void> {
-    if (!this.purchaseData) { this.toast.warning('No data to export.'); return; }
-    const data = this.purchaseData.items || [];
-    const cols: ExportColumn[] = [
-      { key: 'purchaseNo', label: 'Purchase' }, { key: 'supplierName', label: 'Supplier' },
-      { key: 'purchaseDate', label: 'Date' }, { key: 'grandTotal', label: 'Total' },
-      { key: 'paidAmount', label: 'Paid' }, { key: 'dueAmount', label: 'Due' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToPdf(data, cols, `Purchase Report ${this.purchaseFromDate} to ${this.purchaseToDate}`, `Purchase_Report_${this.purchaseFromDate}_to_${this.purchaseToDate}`);
-  }
-
-  // ─── Supplier Due Export ────────────────────────────────────────
-  async exportSupplierDuePDF(): Promise<void> {
-    if (this.supplierDueData.length === 0) { this.toast.warning('No data to export.'); return; }
-    const cols: ExportColumn[] = [
-      { key: 'supplierName', label: 'Supplier' }, { key: 'phone', label: 'Phone' },
-      { key: 'openingDue', label: 'Opening Due' }, { key: 'totalPurchase', label: 'Total Purchase' },
-      { key: 'totalPaid', label: 'Total Paid' }, { key: 'currentDue', label: 'Current Due' }
-    ];
-    await this.exportService.exportToPdf(this.supplierDueData, cols, 'Supplier Due Report', 'Supplier_Due_Report');
-  }
-
-  // ─── Customer Due Export ────────────────────────────────────────
-  async exportCustomerDuePDF(): Promise<void> {
-    if (this.customerDueData.length === 0) { this.toast.warning('No data to export.'); return; }
-    const cols: ExportColumn[] = [
-      { key: 'customerName', label: 'Customer' }, { key: 'phone', label: 'Phone' },
-      { key: 'openingDue', label: 'Opening Due' }, { key: 'totalSale', label: 'Total Sale' },
-      { key: 'totalPaid', label: 'Total Paid' }, { key: 'currentDue', label: 'Current Due' }
-    ];
-    await this.exportService.exportToPdf(this.customerDueData, cols, 'Customer Due Report', 'Customer_Due_Report');
-  }
-
-  // ─── Stock Export ───────────────────────────────────────────────
-  async exportStockPDF(): Promise<void> {
-    if (this.stockData.length === 0) { this.toast.warning('No data to export.'); return; }
-    const cols: ExportColumn[] = [
-      { key: 'productName', label: 'Product' }, { key: 'categoryName', label: 'Category' },
-      { key: 'currentStock', label: 'Stock' }, { key: 'reorderLevel', label: 'Reorder' },
-      { key: 'stockValue', label: 'Value' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToPdf(this.stockData, cols, 'Stock Report', 'Stock_Report');
-  }
-
-  // ─── Expense Export ─────────────────────────────────────────────
-  async exportExpensePDF(): Promise<void> {
-    if (!this.expenseData) { this.toast.warning('No data to export.'); return; }
-    const data = this.expenseData.items || [];
-    const cols: ExportColumn[] = [
-      { key: 'expenseNo', label: 'Expense' }, { key: 'categoryName', label: 'Category' },
-      { key: 'title', label: 'Title' }, { key: 'amount', label: 'Amount' },
-      { key: 'expenseDate', label: 'Date' }, { key: 'paymentMethod', label: 'Method' }
-    ];
-    await this.exportService.exportToPdf(data, cols, `Expense Report ${this.expenseFromDate} to ${this.expenseToDate}`, `Expense_Report_${this.expenseFromDate}_to_${this.expenseToDate}`);
-  }
-
-  // ─── Profit & Loss Export ───────────────────────────────────────
-  async exportProfitLossPDF(): Promise<void> {
-    if (!this.plData) { this.toast.warning('No data to export.'); return; }
-    const data = [{
-      'Gross Sales': this.plData.grossSales,
-      'Sales Discount': this.plData.salesDiscount,
-      'Sales Return': this.plData.salesReturn,
-      'Net Sales': this.plData.netSales,
-      'COGS': this.plData.costOfGoodsSold,
-      'Gross Profit': this.plData.grossProfit,
-      'Total Expenses': this.plData.totalExpenses,
-      'Net Profit': this.plData.netProfit,
-      'Profit Margin': this.plData.profitMargin + '%'
-    }];
-    const cols: ExportColumn[] = [
-      { key: 'Gross Sales', label: 'Gross Sales' }, { key: 'Sales Discount', label: 'Sales Discount' },
-      { key: 'Sales Return', label: 'Sales Return' }, { key: 'Net Sales', label: 'Net Sales' },
-      { key: 'COGS', label: 'COGS' }, { key: 'Gross Profit', label: 'Gross Profit' },
-      { key: 'Total Expenses', label: 'Total Expenses' }, { key: 'Net Profit', label: 'Net Profit' },
-      { key: 'Profit Margin', label: 'Profit Margin' }
-    ];
-    await this.exportService.exportToPdf(data, cols, `Profit & Loss ${this.plFromDate} to ${this.plToDate}`, `Profit_Loss_${this.plFromDate}_to_${this.plToDate}`);
-  }
-
-  // ─── Excel & CSV Exports ──────────────────────────────────────
-  async exportDailyExcel(): Promise<void> {
-    if (!this.dailyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.dailyInvoiceDetails.length > 0 ? this.dailyInvoiceDetails : [this.dailyData];
-    const cols: ExportColumn[] = [
-      { key: 'invoiceNo', label: 'Invoice' }, { key: 'time', label: 'Time' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'discount', label: 'Discount' }, { key: 'netTotal', label: 'Net' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToExcel(data, cols, `Daily_Sales_${this.dailyDate}`);
-  }
-
-  async exportMonthlyExcel(): Promise<void> {
-    if (!this.monthlyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.monthlyInvoiceDetails.length > 0 ? this.monthlyInvoiceDetails : this.monthlyData.dailySales || [];
-    const cols: ExportColumn[] = [
-      { key: 'date', label: 'Date' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToExcel(data, cols, `Monthly_Sales_${this.monthlyYear}_${this.monthlyMonth}`);
-  }
-
-  async exportYearlyExcel(): Promise<void> {
-    if (!this.yearlyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.yearlyInvoiceDetails.length > 0 ? this.yearlyInvoiceDetails : this.yearlyData.monthlySales || [];
-    const cols: ExportColumn[] = [
-      { key: 'month', label: 'Month' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'date', label: 'Date' }, { key: 'customer', label: 'Customer' },
-      { key: 'total', label: 'Total' }, { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }
-    ];
-    await this.exportService.exportToExcel(data, cols, `Yearly_Sales_${this.yearlyYear}`);
-  }
-
-  async exportRangeExcel(): Promise<void> {
-    if (this.rangeData.length === 0) { this.toast.warning('No data to export.'); return; }
-    const data = this.rangeInvoiceDetails.length > 0 ? this.rangeInvoiceDetails : this.rangeData;
-    const cols: ExportColumn[] = [
-      { key: 'date', label: 'Date' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'discount', label: 'Discount' }, { key: 'netTotal', label: 'Net' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ];
-    await this.exportService.exportToExcel(data, cols, `Sales_Report_${this.fromDate}_to_${this.toDate}`);
-  }
-
-  async exportPurchaseExcel(): Promise<void> {
-    if (!this.purchaseData) { this.toast.warning('No data to export.'); return; }
-    await this.exportService.exportToExcel(this.purchaseData.items || [], [
-      { key: 'purchaseNo', label: 'Purchase' }, { key: 'supplierName', label: 'Supplier' },
-      { key: 'purchaseDate', label: 'Date' }, { key: 'grandTotal', label: 'Total' },
-      { key: 'paidAmount', label: 'Paid' }, { key: 'dueAmount', label: 'Due' }, { key: 'status', label: 'Status' }
-    ], `Purchase_Report_${this.purchaseFromDate}_to_${this.purchaseToDate}`);
-  }
-
-  async exportSupplierDueExcel(): Promise<void> {
-    if (this.supplierDueData.length === 0) { this.toast.warning('No data to export.'); return; }
-    await this.exportService.exportToExcel(this.supplierDueData, [
-      { key: 'supplierName', label: 'Supplier' }, { key: 'phone', label: 'Phone' },
-      { key: 'openingDue', label: 'Opening Due' }, { key: 'totalPurchase', label: 'Total Purchase' },
-      { key: 'totalPaid', label: 'Total Paid' }, { key: 'currentDue', label: 'Current Due' }
-    ], 'Supplier_Due_Report');
-  }
-
-  async exportCustomerDueExcel(): Promise<void> {
-    if (this.customerDueData.length === 0) { this.toast.warning('No data to export.'); return; }
-    await this.exportService.exportToExcel(this.customerDueData, [
-      { key: 'customerName', label: 'Customer' }, { key: 'phone', label: 'Phone' },
-      { key: 'openingDue', label: 'Opening Due' }, { key: 'totalSale', label: 'Total Sale' },
-      { key: 'totalPaid', label: 'Total Paid' }, { key: 'currentDue', label: 'Current Due' }
-    ], 'Customer_Due_Report');
-  }
-
-  async exportStockExcel(): Promise<void> {
-    if (this.stockData.length === 0) { this.toast.warning('No data to export.'); return; }
-    await this.exportService.exportToExcel(this.stockData, [
-      { key: 'productName', label: 'Product' }, { key: 'categoryName', label: 'Category' },
-      { key: 'currentStock', label: 'Stock' }, { key: 'reorderLevel', label: 'Reorder' },
-      { key: 'stockValue', label: 'Value' }, { key: 'status', label: 'Status' }
-    ], 'Stock_Report');
-  }
-
-  async exportExpenseExcel(): Promise<void> {
-    if (!this.expenseData) { this.toast.warning('No data to export.'); return; }
-    await this.exportService.exportToExcel(this.expenseData.items || [], [
-      { key: 'expenseNo', label: 'Expense' }, { key: 'categoryName', label: 'Category' },
-      { key: 'title', label: 'Title' }, { key: 'amount', label: 'Amount' },
-      { key: 'expenseDate', label: 'Date' }, { key: 'paymentMethod', label: 'Method' }
-    ], `Expense_Report_${this.expenseFromDate}_to_${this.expenseToDate}`);
-  }
-
-  async exportProfitLossExcel(): Promise<void> {
-    if (!this.plData) { this.toast.warning('No data to export.'); return; }
-    const data = [{
-      'Gross Sales': this.plData.grossSales,
-      'Sales Discount': this.plData.salesDiscount,
-      'Sales Return': this.plData.salesReturn,
-      'Net Sales': this.plData.netSales,
-      'COGS': this.plData.costOfGoodsSold,
-      'Gross Profit': this.plData.grossProfit,
-      'Total Expenses': this.plData.totalExpenses,
-      'Net Profit': this.plData.netProfit,
-      'Profit Margin': this.plData.profitMargin + '%'
-    }];
-    await this.exportService.exportToExcel(data, [
-      { key: 'Gross Sales', label: 'Gross Sales' }, { key: 'Sales Discount', label: 'Sales Discount' },
-      { key: 'Sales Return', label: 'Sales Return' }, { key: 'Net Sales', label: 'Net Sales' },
-      { key: 'COGS', label: 'COGS' }, { key: 'Gross Profit', label: 'Gross Profit' },
-      { key: 'Total Expenses', label: 'Total Expenses' }, { key: 'Net Profit', label: 'Net Profit' },
-      { key: 'Profit Margin', label: 'Profit Margin' }
-    ], `Profit_Loss_${this.plFromDate}_to_${this.plToDate}`);
-  }
-
-  // ─── CSV Exports ──────────────────────────────────────────────
-  async exportDailyCSV(): Promise<void> {
-    if (!this.dailyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.dailyInvoiceDetails.length > 0 ? this.dailyInvoiceDetails : [this.dailyData];
-    this.exportService.exportToCsv(data, [
-      { key: 'invoiceNo', label: 'Invoice' }, { key: 'time', label: 'Time' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'discount', label: 'Discount' }, { key: 'netTotal', label: 'Net' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ], `Daily_Sales_${this.dailyDate}`);
-  }
-
-  async exportMonthlyCSV(): Promise<void> {
-    if (!this.monthlyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.monthlyInvoiceDetails.length > 0 ? this.monthlyInvoiceDetails : this.monthlyData.dailySales || [];
-    this.exportService.exportToCsv(data, [
-      { key: 'date', label: 'Date' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ], `Monthly_Sales_${this.monthlyYear}_${this.monthlyMonth}`);
-  }
-
-  async exportYearlyCSV(): Promise<void> {
-    if (!this.yearlyData) { this.toast.warning('No data to export.'); return; }
-    const data = this.yearlyInvoiceDetails.length > 0 ? this.yearlyInvoiceDetails : this.yearlyData.monthlySales || [];
-    this.exportService.exportToCsv(data, [
-      { key: 'month', label: 'Month' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'date', label: 'Date' }, { key: 'customer', label: 'Customer' },
-      { key: 'total', label: 'Total' }, { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }
-    ], `Yearly_Sales_${this.yearlyYear}`);
-  }
-
-  async exportRangeCSV(): Promise<void> {
-    if (this.rangeData.length === 0) { this.toast.warning('No data to export.'); return; }
-    const data = this.rangeInvoiceDetails.length > 0 ? this.rangeInvoiceDetails : this.rangeData;
-    this.exportService.exportToCsv(data, [
-      { key: 'date', label: 'Date' }, { key: 'invoiceNo', label: 'Invoice' },
-      { key: 'customer', label: 'Customer' }, { key: 'total', label: 'Total' },
-      { key: 'discount', label: 'Discount' }, { key: 'netTotal', label: 'Net' },
-      { key: 'paid', label: 'Paid' }, { key: 'due', label: 'Due' }, { key: 'status', label: 'Status' }
-    ], `Sales_Report_${this.fromDate}_to_${this.toDate}`);
-  }
-
-  async exportPurchaseCSV(): Promise<void> {
-    if (!this.purchaseData) { this.toast.warning('No data to export.'); return; }
-    this.exportService.exportToCsv(this.purchaseData.items || [], [
-      { key: 'purchaseNo', label: 'Purchase' }, { key: 'supplierName', label: 'Supplier' },
-      { key: 'purchaseDate', label: 'Date' }, { key: 'grandTotal', label: 'Total' },
-      { key: 'paidAmount', label: 'Paid' }, { key: 'dueAmount', label: 'Due' }, { key: 'status', label: 'Status' }
-    ], `Purchase_Report_${this.purchaseFromDate}_to_${this.purchaseToDate}`);
-  }
-
-  async exportSupplierDueCSV(): Promise<void> {
-    if (this.supplierDueData.length === 0) { this.toast.warning('No data to export.'); return; }
-    this.exportService.exportToCsv(this.supplierDueData, [
-      { key: 'supplierName', label: 'Supplier' }, { key: 'phone', label: 'Phone' },
-      { key: 'openingDue', label: 'Opening Due' }, { key: 'totalPurchase', label: 'Total Purchase' },
-      { key: 'totalPaid', label: 'Total Paid' }, { key: 'currentDue', label: 'Current Due' }
-    ], 'Supplier_Due_Report');
-  }
-
-  async exportCustomerDueCSV(): Promise<void> {
-    if (this.customerDueData.length === 0) { this.toast.warning('No data to export.'); return; }
-    this.exportService.exportToCsv(this.customerDueData, [
-      { key: 'customerName', label: 'Customer' }, { key: 'phone', label: 'Phone' },
-      { key: 'openingDue', label: 'Opening Due' }, { key: 'totalSale', label: 'Total Sale' },
-      { key: 'totalPaid', label: 'Total Paid' }, { key: 'currentDue', label: 'Current Due' }
-    ], 'Customer_Due_Report');
-  }
-
-  async exportStockCSV(): Promise<void> {
-    if (this.stockData.length === 0) { this.toast.warning('No data to export.'); return; }
-    this.exportService.exportToCsv(this.stockData, [
-      { key: 'productName', label: 'Product' }, { key: 'categoryName', label: 'Category' },
-      { key: 'currentStock', label: 'Stock' }, { key: 'reorderLevel', label: 'Reorder' },
-      { key: 'stockValue', label: 'Value' }, { key: 'status', label: 'Status' }
-    ], 'Stock_Report');
-  }
-
-  async exportExpenseCSV(): Promise<void> {
-    if (!this.expenseData) { this.toast.warning('No data to export.'); return; }
-    this.exportService.exportToCsv(this.expenseData.items || [], [
-      { key: 'expenseNo', label: 'Expense' }, { key: 'categoryName', label: 'Category' },
-      { key: 'title', label: 'Title' }, { key: 'amount', label: 'Amount' },
-      { key: 'expenseDate', label: 'Date' }, { key: 'paymentMethod', label: 'Method' }
-    ], `Expense_Report_${this.expenseFromDate}_to_${this.expenseToDate}`);
-  }
-
-  async exportProfitLossCSV(): Promise<void> {
-    if (!this.plData) { this.toast.warning('No data to export.'); return; }
-    const data = [{
-      'Gross Sales': this.plData.grossSales,
-      'Sales Discount': this.plData.salesDiscount,
-      'Sales Return': this.plData.salesReturn,
-      'Net Sales': this.plData.netSales,
-      'COGS': this.plData.costOfGoodsSold,
-      'Gross Profit': this.plData.grossProfit,
-      'Total Expenses': this.plData.totalExpenses,
-      'Net Profit': this.plData.netProfit,
-      'Profit Margin': this.plData.profitMargin + '%'
-    }];
-    this.exportService.exportToCsv(data, [
-      { key: 'Gross Sales', label: 'Gross Sales' }, { key: 'Sales Discount', label: 'Sales Discount' },
-      { key: 'Sales Return', label: 'Sales Return' }, { key: 'Net Sales', label: 'Net Sales' },
-      { key: 'COGS', label: 'COGS' }, { key: 'Gross Profit', label: 'Gross Profit' },
-      { key: 'Total Expenses', label: 'Total Expenses' }, { key: 'Net Profit', label: 'Net Profit' },
-      { key: 'Profit Margin', label: 'Profit Margin' }
-    ], `Profit_Loss_${this.plFromDate}_to_${this.plToDate}`);
+  exportCSV(): void {
+    const p = this.getExportPayload();
+    if (!p) { this.toast.warning('No data to export.'); return; }
+    this.exportService.exportToCsv(p.data, p.cols, p.file);
   }
 }

@@ -48,6 +48,8 @@ export class PurchaseReportComponent implements OnInit {
   fromDate: string = '';
   toDate: string = '';
   search: string = '';
+  statusFilter: string = 'all';
+  activePreset: string = 'month';
   filteredItems: PurchaseDetailReportDto[] = [];
   
   // ─── Table Columns ──────────────────────────────────────────
@@ -80,7 +82,39 @@ export class PurchaseReportComponent implements OnInit {
   }
 
   private formatDate(date: Date): string {
-    return date.toISOString().split('T')[0];
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  setPreset(preset: 'today' | 'week' | 'month' | 'lastMonth'): void {
+    this.activePreset = preset;
+    const today = new Date();
+    if (preset === 'today') {
+      this.fromDate = this.formatDate(today);
+      this.toDate = this.formatDate(today);
+    } else if (preset === 'week') {
+      const s = new Date(today);
+      s.setDate(today.getDate() - 6);
+      this.fromDate = this.formatDate(s);
+      this.toDate = this.formatDate(today);
+    } else if (preset === 'month') {
+      this.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+      this.toDate = this.formatDate(today);
+    } else {
+      const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const end = new Date(today.getFullYear(), today.getMonth(), 0);
+      this.fromDate = this.formatDate(start);
+      this.toDate = this.formatDate(end);
+    }
+    this.loadReport();
+  }
+
+  resetFilters(): void {
+    this.search = '';
+    this.statusFilter = 'all';
+    this.setPreset('month');
   }
 
   // ─── Load Report ─────────────────────────────────────────────
@@ -144,19 +178,26 @@ export class PurchaseReportComponent implements OnInit {
   }
 
   applyFilter(): void {
-    if (!this.data || !this.data.items) return;
-    
+    if (!this.data || !this.data.items) {
+      this.filteredItems = [];
+      return;
+    }
+
     let items = [...this.data.items];
-    
+
+    if (this.statusFilter !== 'all') {
+      items = items.filter(item => (item.status || '').toLowerCase() === this.statusFilter);
+    }
+
     if (this.search.trim()) {
-      const kw = this.search.toLowerCase();
+      const kw = this.search.toLowerCase().trim();
       items = items.filter(item =>
         (item.purchaseNo || '').toLowerCase().includes(kw) ||
         (item.supplierName || '').toLowerCase().includes(kw) ||
         (item.status || '').toLowerCase().includes(kw)
       );
     }
-    
+
     this.filteredItems = items;
   }
 

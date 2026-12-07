@@ -11,8 +11,11 @@ import { ApiResponse } from '../../models/auth.model';
 
 // ─── Sales Report DTOs ──────────────────────────────────────
 export interface SalesSummaryDto {
+  date?: string;
   label: string;
   totalInvoices: number;
+  subTotal?: number;
+  discount?: number;
   grandTotal: number;
   paidAmount: number;
   dueAmount: number;
@@ -63,6 +66,8 @@ export interface YearlySalesReportDto {
   totalSales: number;
   totalProfit: number;
   totalOrders: number;
+  totalPaid?: number;
+  totalDue?: number;
   monthlySales: MonthlySummaryDto[];
   invoices?: any[];
 }
@@ -73,6 +78,8 @@ export interface MonthlySummaryDto {
   totalSales: number;
   totalProfit: number;
   totalOrders: number;
+  paidAmount?: number;
+  dueAmount?: number;
 }
 
 export interface ProductSalesReportDto {
@@ -791,11 +798,11 @@ export class ReportService {
   }
 
   getSalesByProduct(from: string, to: string): Observable<ApiResponse<ProductSalesReportDto[]>> {
-    return this.api.get<ApiResponse<ProductSalesReportDto[]>>(`report/sales/product`, { from, to });
+    return this.api.get<ApiResponse<ProductSalesReportDto[]>>(`report/sales/by-product`, { from, to });
   }
 
   getSalesByPayment(from: string, to: string): Observable<ApiResponse<PaymentMethodReportDto[]>> {
-    return this.api.get<ApiResponse<PaymentMethodReportDto[]>>(`report/sales/payment`, { from, to });
+    return this.api.get<ApiResponse<PaymentMethodReportDto[]>>(`report/sales/by-payment`, { from, to });
   }
 
   // ════════════════════════════════════════════════════════
@@ -809,7 +816,7 @@ export class ReportService {
   //  🛒 PURCHASE REPORTS
   // ════════════════════════════════════════════════════════
   getPurchaseReport(from: string, to: string): Observable<ApiResponse<PurchaseReportDto>> {
-    return this.api.get<ApiResponse<PurchaseReportDto>>(`report/purchase`, { fromDate: from, toDate: to });
+    return this.api.get<ApiResponse<PurchaseReportDto>>(`report/purchase`, { from, to });
   }
 
   // ════════════════════════════════════════════════════════
@@ -841,7 +848,7 @@ export class ReportService {
   //  💸 EXPENSE REPORT
   // ════════════════════════════════════════════════════════
   getExpenseReport(from: string, to: string): Observable<ApiResponse<ExpenseReportDto>> {
-    return this.api.get<ApiResponse<ExpenseReportDto>>(`report/expense`, { fromDate: from, toDate: to });
+    return this.api.get<ApiResponse<ExpenseReportDto>>(`report/expense`, { from, to });
   }
 
   // ════════════════════════════════════════════════════════

@@ -1,6 +1,6 @@
 // src/app/components/reports/comparison/comparison-report.component.ts
 
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -12,8 +12,12 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Chart, registerables } from 'chart.js';
 import { ReportService, ComparisonReportDto } from '../../../core/services/report.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ExportService, ExportColumn } from '../../../core/services/export.service';
+
+Chart.register(...registerables);
 
 interface PeriodOption {
   value: number;
@@ -40,12 +44,22 @@ interface PeriodOption {
           </div>
           <div>
             <h2>Comparison Report</h2>
-            <p class="header-subtitle">Compare performance across different periods</p>
+            <p class="header-subtitle">Compare revenue, profit, and category performance across periods</p>
           </div>
         </div>
         <div class="header-actions">
-          <button mat-stroked-button (click)="loadComparison()" [disabled]="loading">
-            <mat-icon>refresh</mat-icon> Refresh
+          <button mat-raised-button class="btn-pdf" (click)="exportPDF()" [disabled]="loading || !data">
+            <mat-icon>picture_as_pdf</mat-icon> PDF
+          </button>
+          <button mat-raised-button class="btn-excel" (click)="exportExcel()" [disabled]="loading || !data">
+            <mat-icon>grid_on</mat-icon> Excel
+          </button>
+          <button mat-raised-button class="btn-csv" (click)="exportCSV()" [disabled]="loading || !data">
+            <mat-icon>text_snippet</mat-icon> CSV
+          </button>
+          <button mat-raised-button class="btn-refresh" (click)="loadComparison()" [disabled]="loading || !isValid()">
+            <mat-icon [class.spinning]="loading">refresh</mat-icon>
+            {{ loading ? 'Comparing...' : 'Refresh' }}
           </button>
         </div>
       </div>
@@ -54,130 +68,106 @@ interface PeriodOption {
       <mat-card class="filter-card">
         <mat-card-content>
           <div class="filter-grid">
-            <!-- Compare Type -->
             <mat-form-field appearance="outline" class="filter-field">
-              <mat-label>📅 Compare Type</mat-label>
-              <mat-select [(ngModel)]="compareType" (selectionChange)="updatePeriodOptions()">
-                <mat-option value="month">📆 Month vs Month</mat-option>
-                <mat-option value="week">📅 Week vs Week</mat-option>
-                <mat-option value="year">📊 Year vs Year</mat-option>
+              <mat-label>Compare Type</mat-label>
+              <mat-select [(ngModel)]="compareType" (selectionChange)="onTypeChange()">
+                <mat-option value="month">Month vs Month</mat-option>
+                <mat-option value="week">Week vs Week</mat-option>
+                <mat-option value="year">Year vs Year</mat-option>
               </mat-select>
-              <mat-hint>Choose what you want to compare</mat-hint>
             </mat-form-field>
 
-            <!-- Period 1 -->
             <mat-form-field appearance="outline" class="filter-field">
-              <mat-label>📌 Period 1 (Newer)</mat-label>
+              <mat-label>Period 1 (Current / Newer)</mat-label>
               <mat-select [(ngModel)]="period1">
                 <mat-option *ngFor="let option of periodOptions" [value]="option.value">
                   {{ option.label }}
-                  <span class="option-desc">- {{ option.description }}</span>
+                  <span class="option-desc">· {{ option.description }}</span>
                 </mat-option>
               </mat-select>
-              <mat-hint>Select the first period to compare</mat-hint>
             </mat-form-field>
 
-            <!-- Period 2 -->
             <mat-form-field appearance="outline" class="filter-field">
-              <mat-label>📌 Period 2 (Older)</mat-label>
+              <mat-label>Period 2 (Baseline / Older)</mat-label>
               <mat-select [(ngModel)]="period2">
                 <mat-option *ngFor="let option of periodOptions" [value]="option.value">
                   {{ option.label }}
-                  <span class="option-desc">- {{ option.description }}</span>
+                  <span class="option-desc">· {{ option.description }}</span>
                 </mat-option>
               </mat-select>
-              <mat-hint>Select the second period to compare</mat-hint>
             </mat-form-field>
 
-            <button mat-raised-button color="primary" (click)="loadComparison()" [disabled]="loading || !isValid()">
+            <button mat-raised-button color="primary" class="compare-btn" (click)="loadComparison()" [disabled]="loading || !isValid()">
               <mat-icon>compare_arrows</mat-icon>
-              {{ loading ? 'Comparing...' : 'Compare Now' }}
+              Compare Now
             </button>
           </div>
 
-          <!-- Selection Preview -->
           <div class="selection-preview" *ngIf="isValid()">
-            <div class="preview-box">
-              <span class="preview-label">📊 Comparing:</span>
-              <span class="preview-value">
-                <strong>{{ getPeriodLabel(period1) }}</strong>
-                <mat-icon>arrow_forward</mat-icon>
-                <strong>{{ getPeriodLabel(period2) }}</strong>
-              </span>
-              <span class="preview-hint">({{ compareType === 'month' ? 'Month' : compareType === 'week' ? 'Week' : 'Year' }} comparison)</span>
-            </div>
+            <span class="preview-label">Comparing:</span>
+            <span class="preview-value">
+              <strong>{{ getPeriodLabel(period1) }}</strong>
+              <mat-icon>arrow_forward</mat-icon>
+              <strong>{{ getPeriodLabel(period2) }}</strong>
+            </span>
           </div>
 
-          <!-- Error Message -->
-          <div class="filter-hint" *ngIf="!isValid() && period1 === period2">
+          <div class="filter-hint" *ngIf="!isValid()">
             <mat-icon>warning</mat-icon>
-            <span>⚠️ Please select two different periods for comparison</span>
+            <span>Please select two different periods for comparison.</span>
           </div>
         </mat-card-content>
       </mat-card>
 
       <!-- Loading -->
       <div *ngIf="loading" class="loading-state">
-        <mat-spinner diameter="48"></mat-spinner>
-        <p>Comparing data...</p>
+        <mat-spinner diameter="44"></mat-spinner>
+        <p>Analyzing period comparison...</p>
       </div>
 
       <!-- Data -->
       <div *ngIf="!loading && data">
-        <!-- Summary Card -->
+        <!-- Hero VS Summary Card -->
         <mat-card class="summary-card">
-          <mat-card-header>
-            <mat-card-title>📊 Comparison Summary</mat-card-title>
-            <mat-card-subtitle>
-              {{ data.period1Label }} vs {{ data.period2Label }}
-            </mat-card-subtitle>
-          </mat-card-header>
-          <mat-divider></mat-divider>
           <mat-card-content>
             <div class="comparison-summary">
               <div class="period-box period-1">
-                <div class="period-header">
-                  <span class="period-badge">📌 Period 1</span>
-                  <span class="period-label">{{ data.period1Label }}</span>
-                </div>
-                <span class="period-value">৳{{ data.period1Value | number:'1.0-0' }}</span>
+                <span class="period-badge">Period 1</span>
+                <span class="period-label">{{ data.period1Label }}</span>
+                <span class="period-value">৳{{ data.period1Value | number:'1.2-2' }}</span>
                 <span class="period-sub">Total Sales</span>
               </div>
 
               <div class="vs-section">
-                <div class="vs-circle">
-                  <span class="vs-text">VS</span>
-                </div>
-                <div class="growth-container">
-                  <span class="growth" [class.positive]="data.isPositive" [class.negative]="!data.isPositive">
-                    {{ data.growthPercent > 0 ? '+' : '' }}{{ data.growthPercent }}%
-                  </span>
-                  <span class="trend-label">
-                    <mat-icon [class.positive]="data.isPositive" [class.negative]="!data.isPositive">
-                      {{ data.isPositive ? 'trending_up' : 'trending_down' }}
-                    </mat-icon>
-                    {{ data.trend }}
-                  </span>
-                  <span class="difference">Difference: ৳{{ data.difference | number:'1.0-0' }}</span>
-                </div>
+                <div class="vs-circle">VS</div>
+                <span class="growth" [class.positive]="data.isPositive" [class.negative]="!data.isPositive">
+                  {{ data.growthPercent > 0 ? '+' : '' }}{{ data.growthPercent }}%
+                </span>
+                <span class="trend-label">
+                  <mat-icon [class.positive]="data.isPositive" [class.negative]="!data.isPositive">
+                    {{ data.isPositive ? 'trending_up' : 'trending_down' }}
+                  </mat-icon>
+                  {{ data.trend }}
+                </span>
+                <span class="difference">
+                  Diff: {{ data.difference >= 0 ? '+' : '-' }}৳{{ (data.difference < 0 ? -data.difference : data.difference) | number:'1.2-2' }}
+                </span>
               </div>
 
               <div class="period-box period-2">
-                <div class="period-header">
-                  <span class="period-badge">📌 Period 2</span>
-                  <span class="period-label">{{ data.period2Label }}</span>
-                </div>
-                <span class="period-value">৳{{ data.period2Value | number:'1.0-0' }}</span>
+                <span class="period-badge">Period 2</span>
+                <span class="period-label">{{ data.period2Label }}</span>
+                <span class="period-value">৳{{ data.period2Value | number:'1.2-2' }}</span>
                 <span class="period-sub">Total Sales</span>
               </div>
             </div>
           </mat-card-content>
         </mat-card>
 
-        <!-- Summary Metrics -->
+        <!-- Key Metrics Comparison -->
         <mat-card class="metrics-card">
           <mat-card-header>
-            <mat-card-title>📈 Key Metrics Comparison</mat-card-title>
+            <mat-card-title><mat-icon>insights</mat-icon> Key Metrics Breakdown</mat-card-title>
           </mat-card-header>
           <mat-divider></mat-divider>
           <mat-card-content>
@@ -187,64 +177,74 @@ interface PeriodOption {
                 <div class="metric-content">
                   <span class="metric-name">{{ summary.metric }}</span>
                   <div class="metric-values">
-                    <span class="metric-period1">P1: {{ summary.period1Value | number:'1.0-0' }}</span>
-                    <span class="metric-period2">P2: {{ summary.period2Value | number:'1.0-0' }}</span>
+                    <span class="metric-p1">P1: {{ summary.metric === 'Total Orders' ? (summary.period1Value | number:'1.0-0') : ('৳' + (summary.period1Value | number:'1.0-0')) }}</span>
+                    <span class="metric-p2">P2: {{ summary.metric === 'Total Orders' ? (summary.period2Value | number:'1.0-0') : ('৳' + (summary.period2Value | number:'1.0-0')) }}</span>
                   </div>
-                  <span class="metric-change" [class.positive]="summary.status === 'Better'" 
-                                           [class.negative]="summary.status === 'Worse'">
-                    {{ summary.growthPercent > 0 ? '+' : '' }}{{ summary.growthPercent }}%
-                    <span class="metric-status">{{ summary.status }}</span>
-                  </span>
+                  <div class="metric-foot">
+                    <span class="metric-change"
+                          [class.positive]="summary.status === 'Better'"
+                          [class.negative]="summary.status === 'Worse'">
+                      {{ summary.growthPercent > 0 ? '+' : '' }}{{ summary.growthPercent }}%
+                    </span>
+                    <span class="status-pill" [class.better]="summary.status === 'Better'" [class.worse]="summary.status === 'Worse'">
+                      {{ summary.status }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
           </mat-card-content>
         </mat-card>
 
-        <!-- Detailed Comparison -->
-        <mat-card class="details-card">
+        <!-- Visual Chart -->
+        <mat-card class="chart-card" *ngIf="data.details && data.details.length > 0">
           <mat-card-header>
-            <mat-card-title>📋 Detailed Category Comparison</mat-card-title>
-            <mat-card-subtitle>Category-wise performance breakdown</mat-card-subtitle>
+            <mat-card-title><mat-icon>bar_chart</mat-icon> Category Performance Chart</mat-card-title>
           </mat-card-header>
           <mat-divider></mat-divider>
           <mat-card-content>
-            <div class="details-list">
+            <div class="chart-container">
+              <canvas #comparisonChartCanvas></canvas>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <!-- Detailed Category Comparison -->
+        <mat-card class="details-card">
+          <mat-card-header>
+            <mat-card-title><mat-icon>category</mat-icon> Detailed Category Comparison</mat-card-title>
+            <mat-card-subtitle>{{ data.details.length }} categories compared</mat-card-subtitle>
+          </mat-card-header>
+          <mat-divider></mat-divider>
+          <mat-card-content>
+            <div class="details-list" *ngIf="data.details && data.details.length > 0">
               <div class="detail-header">
-                <span class="col-category">Category</span>
-                <span class="col-period1">Period 1</span>
-                <span class="col-period2">Period 2</span>
-                <span class="col-change">Change</span>
-                <span class="col-status">Status</span>
+                <span>Category</span>
+                <span>{{ data.period1Label }}</span>
+                <span>{{ data.period2Label }}</span>
+                <span>Variance</span>
+                <span>Status</span>
               </div>
               <div class="detail-item" *ngFor="let detail of data.details">
                 <span class="col-category">{{ detail.itemName }}</span>
-                <span class="col-period1">৳{{ detail.period1Value | number:'1.0-0' }}</span>
-                <span class="col-period2">৳{{ detail.period2Value | number:'1.0-0' }}</span>
+                <span class="col-period1">৳{{ detail.period1Value | number:'1.2-2' }}</span>
+                <span class="col-period2">৳{{ detail.period2Value | number:'1.2-2' }}</span>
                 <span class="col-change" [class.positive]="detail.isPositive" [class.negative]="!detail.isPositive">
                   {{ detail.growthPercent > 0 ? '+' : '' }}{{ detail.growthPercent }}%
                 </span>
                 <span class="col-status">
                   <span class="status-badge" [class.positive]="detail.isPositive" [class.negative]="!detail.isPositive">
-                    {{ detail.isPositive ? '↑ Better' : '↓ Worse' }}
+                    {{ detail.isPositive ? '↑ Better' : '↓ Lower' }}
                   </span>
                 </span>
               </div>
             </div>
-            <div class="details-footer" *ngIf="data.details.length === 0">
-              <p>No category data available for comparison</p>
+            <div class="details-footer" *ngIf="!data.details || data.details.length === 0">
+              <mat-icon>inventory_2</mat-icon>
+              <p>No category sales recorded in the selected periods.</p>
             </div>
           </mat-card-content>
         </mat-card>
-      </div>
-
-      <!-- Empty State -->
-      <div *ngIf="!loading && !data" class="empty-state">
-        <div class="empty-icon">
-          <mat-icon>compare_arrows</mat-icon>
-        </div>
-        <h3>Ready to Compare!</h3>
-        <p>Select two periods above and click "Compare Now" to see results</p>
       </div>
     </div>
   `,
@@ -257,588 +257,209 @@ interface PeriodOption {
     }
 
     .comparison-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: white;
-      padding: 20px 24px;
-      border-radius: 12px;
-      margin-bottom: 24px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-      border: 1px solid #e2e8f0;
-      flex-wrap: wrap;
-      gap: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: white; padding: 20px 24px; border-radius: 16px;
+      margin-bottom: 20px; border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      flex-wrap: wrap; gap: 14px;
     }
-
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
+    .header-left { display: flex; align-items: center; gap: 16px; }
     .header-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #1a237e, #283593);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 52px; height: 52px; border-radius: 14px;
+      background: linear-gradient(135deg, #312e81, #4f46e5);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 18px rgba(79, 70, 229, 0.25);
+    }
+    .header-icon mat-icon { color: white; font-size: 28px; width: 28px; height: 28px; }
+    .header-left h2 { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+    .header-subtitle { margin: 4px 0 0; font-size: 13px; color: #64748b; }
+
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .header-actions button { border-radius: 10px !important; font-weight: 600 !important; }
+    .btn-pdf { background: #dc2626 !important; color: white !important; }
+    .btn-excel { background: #16a34a !important; color: white !important; }
+    .btn-csv { background: #2563eb !important; color: white !important; }
+    .btn-refresh { background: #1e293b !important; color: white !important; }
+    .spinning { animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .filter-card, .summary-card, .metrics-card, .chart-card, .details-card {
+      border-radius: 16px !important;
+      margin-bottom: 20px;
+      border: 1px solid #e2e8f0 !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
     }
 
-    .header-icon mat-icon {
-      color: white;
-      font-size: 28px;
-      width: 28px;
-      height: 28px;
+    mat-card-title {
+      display: flex !important; align-items: center; gap: 8px;
+      font-size: 16px !important; font-weight: 700 !important;
     }
-
-    .header-left h2 {
-      margin: 0;
-      font-size: 24px;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .header-subtitle {
-      margin: 4px 0 0;
-      font-size: 14px;
-      color: #64748b;
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 12px;
-    }
-
-    .filter-card {
-      border-radius: 12px;
-      margin-bottom: 24px;
-      border: 1px solid #e2e8f0;
-    }
+    mat-card-title mat-icon { color: #4f46e5; }
 
     .filter-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr 0.8fr;
-      gap: 16px;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 14px;
       align-items: center;
     }
-
-    .filter-field {
-      width: 100%;
-    }
-
-    .filter-field .mat-form-field-wrapper {
-      padding-bottom: 0;
-    }
-
-    .filter-field .mat-form-field-outline {
-      background: #f8fafc;
-      border-radius: 8px;
-    }
-
-    .filter-field mat-hint {
-      font-size: 11px;
-      color: #94a3b8;
-    }
-
-    .option-desc {
-      font-size: 11px;
-      color: #94a3b8;
-      margin-left: 4px;
-    }
+    .filter-field { width: 100%; }
+    ::ng-deep .filter-grid .mat-mdc-form-field-subscript-wrapper { display: none; }
+    .compare-btn { height: 50px !important; border-radius: 10px !important; padding: 0 22px !important; font-weight: 600 !important; }
+    .option-desc { font-size: 11px; color: #94a3b8; }
 
     .selection-preview {
-      margin-top: 16px;
-      padding: 12px 16px;
-      background: #eef2ff;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
+      margin-top: 14px; padding: 10px 16px; background: #eef2ff; border-radius: 10px;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-
-    .preview-label {
-      font-size: 13px;
-      color: #64748b;
-    }
-
-    .preview-value {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      color: #0f172a;
-    }
-
-    .preview-value strong {
-      color: #1a237e;
-    }
-
-    .preview-value mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      color: #64748b;
-    }
-
-    .preview-hint {
-      font-size: 12px;
-      color: #94a3b8;
-    }
+    .preview-label { font-size: 12px; font-weight: 600; color: #64748b; }
+    .preview-value { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #312e81; }
+    .preview-value mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
     .filter-hint {
-      margin-top: 12px;
-      padding: 8px 12px;
-      background: #fef2f2;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: #dc2626;
-      font-size: 13px;
-    }
-
-    .filter-hint mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
+      margin-top: 12px; padding: 10px 14px; background: #fef2f2; border-radius: 10px;
+      display: flex; align-items: center; gap: 8px; color: #dc2626; font-size: 13px;
     }
 
     .loading-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 80px 20px;
-      background: white;
-      border-radius: 12px;
-      border: 1px solid #e2e8f0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 72px 20px; background: white; border-radius: 16px; border: 1px solid #e2e8f0;
     }
-
-    .loading-state p {
-      margin-top: 16px;
-      color: #64748b;
-      font-weight: 500;
-    }
-
-    .summary-card {
-      border-radius: 12px;
-      margin-bottom: 24px;
-      border: 1px solid #e2e8f0;
-    }
+    .loading-state p { margin-top: 14px; color: #64748b; font-weight: 500; }
 
     .comparison-summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 20px 0;
-      gap: 20px;
-    }
-
-    .period-box {
-      flex: 1;
-      text-align: center;
-      padding: 16px;
-      border-radius: 12px;
-      background: #f8fafc;
-    }
-
-    .period-box.period-1 {
-      border-left: 4px solid #3b82f6;
-    }
-
-    .period-box.period-2 {
-      border-right: 4px solid #f59e0b;
-    }
-
-    .period-header {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .period-badge {
-      padding: 2px 10px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 600;
-      color: white;
-    }
-
-    .period-1 .period-badge {
-      background: #3b82f6;
-    }
-
-    .period-2 .period-badge {
-      background: #f59e0b;
-    }
-
-    .period-label {
-      font-size: 13px;
-      color: #64748b;
-    }
-
-    .period-value {
-      font-size: 32px;
-      font-weight: 700;
-      color: #0f172a;
-      display: block;
-    }
-
-    .period-sub {
-      font-size: 13px;
-      color: #94a3b8;
-    }
-
-    .vs-section {
-      text-align: center;
-      padding: 0 16px;
-      min-width: 120px;
-    }
-
-    .vs-circle {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      background: #eef2ff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 8px;
-    }
-
-    .vs-text {
-      font-weight: 700;
-      font-size: 14px;
-      color: #1a237e;
-    }
-
-    .growth {
-      font-size: 24px;
-      font-weight: 700;
-      display: block;
-    }
-
-    .growth.positive {
-      color: #22c55e;
-    }
-
-    .growth.negative {
-      color: #ef4444;
-    }
-
-    .trend-label {
-      font-size: 14px;
-      color: #64748b;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-    }
-
-    .trend-label mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
-
-    .trend-label mat-icon.positive {
-      color: #22c55e;
-    }
-
-    .trend-label mat-icon.negative {
-      color: #ef4444;
-    }
-
-    .difference {
-      font-size: 13px;
-      color: #94a3b8;
-    }
-
-    .metrics-card {
-      border-radius: 12px;
-      margin-bottom: 24px;
-      border: 1px solid #e2e8f0;
-    }
-
-    .metrics-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 20px;
       padding: 8px 0;
     }
+    .period-box {
+      padding: 22px; border-radius: 14px; background: #f8fafc; text-align: center;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .period-box.period-1 { border-left: 5px solid #4f46e5; }
+    .period-box.period-2 { border-right: 5px solid #f59e0b; }
+    .period-badge {
+      align-self: center; padding: 3px 12px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; color: white;
+    }
+    .period-1 .period-badge { background: #4f46e5; }
+    .period-2 .period-badge { background: #f59e0b; }
+    .period-label { font-size: 14px; font-weight: 600; color: #475569; }
+    .period-value { font-size: 30px; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .period-sub { font-size: 12px; color: #94a3b8; }
 
+    .vs-section { text-align: center; min-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .vs-circle {
+      width: 48px; height: 48px; border-radius: 50%; background: #eef2ff; color: #312e81;
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px;
+    }
+    .growth { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .growth.positive { color: #10b981; }
+    .growth.negative { color: #ef4444; }
+    .trend-label { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: #475569; }
+    .trend-label mat-icon.positive { color: #10b981; }
+    .trend-label mat-icon.negative { color: #ef4444; }
+    .difference { font-size: 12px; color: #64748b; font-weight: 500; }
+
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding-top: 14px;
+    }
     .metric-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 16px;
-      background: #f8fafc;
-      border-radius: 8px;
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0;
     }
-
-    .metric-icon {
-      font-size: 28px;
+    .metric-icon { font-size: 26px; }
+    .metric-content { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .metric-name { font-weight: 700; font-size: 13px; color: #0f172a; }
+    .metric-values { display: flex; gap: 12px; font-size: 12px; color: #64748b; font-variant-numeric: tabular-nums; }
+    .metric-p1 { color: #4f46e5; font-weight: 600; }
+    .metric-p2 { color: #d97706; font-weight: 600; }
+    .metric-foot { display: flex; align-items: center; gap: 8px; }
+    .metric-change { font-size: 13px; font-weight: 700; color: #64748b; }
+    .metric-change.positive { color: #10b981; }
+    .metric-change.negative { color: #ef4444; }
+    .status-pill {
+      padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+      background: #e2e8f0; color: #475569;
     }
+    .status-pill.better { background: #dcfce7; color: #15803d; }
+    .status-pill.worse { background: #fee2e2; color: #b91c1c; }
 
-    .metric-content {
-      flex: 1;
+    .chart-container { height: 280px; padding-top: 14px; position: relative; }
+
+    .details-list { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; }
+    .detail-header, .detail-item {
+      display: grid; grid-template-columns: 2fr 1.2fr 1.2fr 1fr 1fr;
+      gap: 12px; padding: 11px 14px; align-items: center;
     }
-
-    .metric-name {
-      display: block;
-      font-weight: 500;
-      color: #0f172a;
-      font-size: 14px;
-    }
-
-    .metric-values {
-      display: flex;
-      gap: 12px;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .metric-change {
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .metric-change.positive {
-      color: #22c55e;
-    }
-
-    .metric-change.negative {
-      color: #ef4444;
-    }
-
-    .metric-status {
-      font-size: 11px;
-      font-weight: 400;
-      color: #64748b;
-      margin-left: 4px;
-    }
-
-    .details-card {
-      border-radius: 12px;
-      border: 1px solid #e2e8f0;
-    }
-
-    .details-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
     .detail-header {
-      display: grid;
-      grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
-      gap: 12px;
-      padding: 10px 12px;
-      background: #f8fafc;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 12px;
-      color: #475569;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      background: #f8fafc; border-radius: 10px; font-weight: 700; font-size: 11px;
+      color: #475569; text-transform: uppercase; letter-spacing: 0.4px;
     }
+    .detail-item { border-bottom: 1px solid #f1f5f9; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .detail-item:hover { background: #f8fafc; }
+    .col-category { font-weight: 600; color: #0f172a; }
+    .col-period1 { color: #4f46e5; font-weight: 600; }
+    .col-period2 { color: #d97706; font-weight: 600; }
+    .col-change.positive { color: #10b981; font-weight: 700; }
+    .col-change.negative { color: #ef4444; font-weight: 700; }
+    .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .status-badge.positive { background: #dcfce7; color: #15803d; }
+    .status-badge.negative { background: #fee2e2; color: #b91c1c; }
 
-    .detail-item {
-      display: grid;
-      grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      transition: background 0.2s ease;
+    .details-footer { text-align: center; padding: 32px 16px; color: #94a3b8; }
+    .details-footer mat-icon { font-size: 40px; width: 40px; height: 40px; color: #cbd5e1; }
+
+    /* Dark Mode */
+    :host-context(.dark-mode) .comparison-container { background: #0f172a; }
+    :host-context(.dark-mode) .comparison-header,
+    :host-context(.dark-mode) .filter-card,
+    :host-context(.dark-mode) .summary-card,
+    :host-context(.dark-mode) .metrics-card,
+    :host-context(.dark-mode) .chart-card,
+    :host-context(.dark-mode) .details-card,
+    :host-context(.dark-mode) .loading-state { background: #1e293b !important; border-color: #334155 !important; color: #f8fafc; }
+    :host-context(.dark-mode) .header-left h2,
+    :host-context(.dark-mode) .period-value,
+    :host-context(.dark-mode) .metric-name,
+    :host-context(.dark-mode) .col-category { color: #f8fafc; }
+    :host-context(.dark-mode) .period-box,
+    :host-context(.dark-mode) .metric-item,
+    :host-context(.dark-mode) .detail-header { background: #0f172a; border-color: #334155; }
+    :host-context(.dark-mode) .detail-item:hover { background: #263348; }
+
+    @media (max-width: 960px) {
+      .filter-grid { grid-template-columns: 1fr 1fr; }
+      .compare-btn { grid-column: span 2; }
+      .metrics-grid { grid-template-columns: 1fr 1fr; }
     }
-
-    .detail-item:hover {
-      background: #f8fafc;
-    }
-
-    .col-category {
-      font-weight: 500;
-      color: #0f172a;
-    }
-
-    .col-period1 {
-      color: #3b82f6;
-    }
-
-    .col-period2 {
-      color: #f59e0b;
-    }
-
-    .col-change {
-      font-weight: 600;
-    }
-
-    .col-change.positive {
-      color: #22c55e;
-    }
-
-    .col-change.negative {
-      color: #ef4444;
-    }
-
-    .status-badge {
-      padding: 2px 10px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    .status-badge.positive {
-      background: #dcfce7;
-      color: #22c55e;
-    }
-
-    .status-badge.negative {
-      background: #fee2e2;
-      color: #ef4444;
-    }
-
-    .details-footer {
-      text-align: center;
-      padding: 20px;
-      color: #94a3b8;
-    }
-
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 80px 20px;
-      background: white;
-      border-radius: 12px;
-      border: 1px solid #e2e8f0;
-    }
-
-    .empty-icon mat-icon {
-      font-size: 64px;
-      width: 64px;
-      height: 64px;
-      color: #cbd5e1;
-    }
-
-    .empty-state h3 {
-      font-size: 20px;
-      color: #0f172a;
-      margin: 16px 0 8px;
-    }
-
-    .empty-state p {
-      font-size: 14px;
-      color: #64748b;
-      margin: 0 0 20px;
-    }
-
-    @media (max-width: 992px) {
-      .filter-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-      .filter-grid button {
-        grid-column: span 2;
-      }
-      .metrics-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-    @media (max-width: 768px) {
-      .comparison-container {
-        padding: 16px;
-      }
-      .comparison-header {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .filter-grid {
-        grid-template-columns: 1fr;
-      }
-      .filter-grid button {
-        grid-column: span 1;
-      }
-      .comparison-summary {
-        flex-direction: column;
-        gap: 16px;
-      }
-      .vs-section {
-        padding: 8px 0;
-      }
-      .metrics-grid {
-        grid-template-columns: 1fr;
-      }
-      .detail-header {
-        display: none;
-      }
-      .detail-item {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-        padding: 12px;
-        border-bottom: 1px solid #f1f5f9;
-      }
-      .detail-item .col-category {
-        width: 100%;
-        font-weight: 600;
-      }
-      .detail-item .col-period1::before {
-        content: "P1: ";
-        font-weight: 400;
-        color: #94a3b8;
-      }
-      .detail-item .col-period2::before {
-        content: "P2: ";
-        font-weight: 400;
-        color: #94a3b8;
-      }
-      .detail-item .col-change::before {
-        content: "Change: ";
-        font-weight: 400;
-        color: #94a3b8;
-      }
-      .detail-item .col-status {
-        width: 100%;
-      }
-      .selection-preview {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-    }
-
-    @media (max-width: 480px) {
-      .comparison-container {
-        padding: 12px;
-      }
-      .period-value {
-        font-size: 24px;
-      }
-      .growth {
-        font-size: 20px;
-      }
+    @media (max-width: 720px) {
+      .comparison-container { padding: 14px; }
+      .filter-grid { grid-template-columns: 1fr; }
+      .compare-btn { grid-column: span 1; }
+      .comparison-summary { grid-template-columns: 1fr; }
+      .metrics-grid { grid-template-columns: 1fr; }
+      .detail-header { display: none; }
+      .detail-item { grid-template-columns: 1fr 1fr; gap: 6px; }
     }
   `]
 })
-export class ComparisonReportComponent implements OnInit {
+export class ComparisonReportComponent implements OnInit, OnDestroy {
+  @ViewChild('comparisonChartCanvas') comparisonChartCanvas?: ElementRef<HTMLCanvasElement>;
+  private chart: Chart | null = null;
+
   data: ComparisonReportDto | null = null;
   loading = false;
   compareType: string = 'month';
-  period1: number = 1;
-  period2: number = 2;
-
-  // ✅ User-Friendly Period Options
+  period1: number = 0;
+  period2: number = 1;
   periodOptions: PeriodOption[] = [];
 
   constructor(
     private reportService: ReportService,
-    private toast: ToastService
+    private toast: ToastService,
+    private exportService: ExportService
   ) {}
 
   ngOnInit(): void {
@@ -846,37 +467,38 @@ export class ComparisonReportComponent implements OnInit {
     this.loadComparison();
   }
 
-  // ✅ Update period options based on comparison type
+  ngOnDestroy(): void {
+    this.chart?.destroy();
+  }
+
+  onTypeChange(): void {
+    this.updatePeriodOptions();
+    if (this.isValid()) {
+      this.loadComparison();
+    }
+  }
+
   updatePeriodOptions(): void {
     const type = this.compareType;
-    const labels: Record<string, string> = {
-      month: 'Month',
-      week: 'Week',
-      year: 'Year'
-    };
+    const labels: Record<string, string> = { month: 'Month', week: 'Week', year: 'Year' };
+    const unit = labels[type] || 'Month';
 
     this.periodOptions = [
-      { value: 1, label: `Last ${labels[type]}`, description: `(Most recent)` },
-      { value: 2, label: `2 ${labels[type]}s Ago`, description: `(Previous)` },
-      { value: 3, label: `3 ${labels[type]}s Ago`, description: `(Older)` },
-      { value: 4, label: `4 ${labels[type]}s Ago`, description: `(Even older)` },
-      { value: 5, label: `5 ${labels[type]}s Ago`, description: `(Oldest)` }
+      { value: 0, label: `This ${unit}`, description: 'Current ongoing period' },
+      { value: 1, label: `Last ${unit}`, description: '1 period ago' },
+      { value: 2, label: `2 ${unit}s Ago`, description: 'Previous baseline' },
+      { value: 3, label: `3 ${unit}s Ago`, description: 'Older period' },
+      { value: 4, label: `4 ${unit}s Ago`, description: 'Historical' },
+      { value: 5, label: `5 ${unit}s Ago`, description: 'Oldest' }
     ];
-
-    // Reset if values are out of range
-    if (this.period1 > 5) this.period1 = 1;
-    if (this.period2 > 5) this.period2 = 2;
   }
 
-  // ✅ Get period label for display
   getPeriodLabel(value: number): string {
-    const option = this.periodOptions.find(p => p.value === value);
-    return option ? option.label : `Period ${value}`;
+    return this.periodOptions.find(p => p.value === value)?.label || `Period ${value}`;
   }
 
-  // ✅ Check if selection is valid
   isValid(): boolean {
-    return this.period1 !== this.period2 && this.period1 > 0 && this.period2 > 0;
+    return this.period1 !== this.period2 && this.period1 >= 0 && this.period2 >= 0;
   }
 
   loadComparison(): void {
@@ -889,18 +511,106 @@ export class ComparisonReportComponent implements OnInit {
     this.reportService.getComparison(this.compareType, this.period1, this.period2).subscribe({
       next: (res) => {
         this.loading = false;
-        if (res.success) {
+        if (res.success && res.data) {
           this.data = res.data;
-          this.toast.success('Comparison loaded successfully!');
+          setTimeout(() => this.renderChart(), 60);
         } else {
           this.toast.error(res.message || 'Failed to load comparison.');
         }
       },
-      error: (err) => {
+      error: () => {
         this.loading = false;
-        console.error('Comparison error:', err);
-        this.toast.error('Failed to load comparison. Please try again.');
+        this.toast.error('Failed to load comparison.');
       }
     });
+  }
+
+  private renderChart(): void {
+    const canvas = this.comparisonChartCanvas?.nativeElement;
+    if (!canvas || !this.data || !this.data.details || this.data.details.length === 0) return;
+
+    this.chart?.destroy();
+    const topDetails = this.data.details.slice(0, 8);
+    this.chart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: topDetails.map(d => d.itemName),
+        datasets: [
+          {
+            label: this.data.period1Label,
+            data: topDetails.map(d => d.period1Value),
+            backgroundColor: '#4f46e5',
+            borderRadius: 6
+          },
+          {
+            label: this.data.period2Label,
+            data: topDetails.map(d => d.period2Value),
+            backgroundColor: '#f59e0b',
+            borderRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top' }
+        },
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+  }
+
+  private getExportRows(): any[] {
+    if (!this.data) return [];
+    const rows = (this.data.summaries || []).map(s => ({
+      item: s.metric,
+      period1: s.period1Value,
+      period2: s.period2Value,
+      growth: `${s.growthPercent}%`,
+      status: s.status
+    }));
+    (this.data.details || []).forEach(d => {
+      rows.push({
+        item: `Category: ${d.itemName}`,
+        period1: d.period1Value,
+        period2: d.period2Value,
+        growth: `${d.growthPercent}%`,
+        status: d.isPositive ? 'Better' : 'Lower'
+      });
+    });
+    return rows;
+  }
+
+  private getExportColumns(): ExportColumn[] {
+    return [
+      { key: 'item', label: 'Metric / Category' },
+      { key: 'period1', label: this.data?.period1Label || 'Period 1' },
+      { key: 'period2', label: this.data?.period2Label || 'Period 2' },
+      { key: 'growth', label: 'Change' },
+      { key: 'status', label: 'Status' }
+    ];
+  }
+
+  async exportPDF(): Promise<void> {
+    if (!this.data) return;
+    await this.exportService.exportToPdf(
+      this.getExportRows(),
+      this.getExportColumns(),
+      `Comparison Report (${this.data.period1Label} vs ${this.data.period2Label})`,
+      'Comparison_Report'
+    );
+  }
+
+  async exportExcel(): Promise<void> {
+    if (!this.data) return;
+    await this.exportService.exportToExcel(this.getExportRows(), this.getExportColumns(), 'Comparison_Report');
+  }
+
+  exportCSV(): void {
+    if (!this.data) return;
+    this.exportService.exportToCsv(this.getExportRows(), this.getExportColumns(), 'Comparison_Report');
   }
 }

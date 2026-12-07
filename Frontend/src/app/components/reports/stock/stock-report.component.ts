@@ -43,6 +43,7 @@ export class StockReportComponent implements OnInit {
   loading = false;
   search = '';
   showLowStockOnly = false;
+  statusFilter: 'all' | 'optimal' | 'low' | 'out' | 'overstock' = 'all';
   sortBy: string = 'productName';
   sortOrder: 'asc' | 'desc' = 'asc';
 
@@ -129,6 +130,17 @@ export class StockReportComponent implements OnInit {
     // Filter by low stock
     if (this.showLowStockOnly) {
       data = data.filter(p => p.isLowStock || p.currentStock === 0);
+    }
+
+    if (this.statusFilter !== 'all') {
+      data = data.filter(p => {
+        const status = this.getStockStatus(p);
+        if (this.statusFilter === 'optimal') return status === 'Optimal';
+        if (this.statusFilter === 'low') return status === 'Low Stock';
+        if (this.statusFilter === 'out') return status === 'Out of Stock';
+        if (this.statusFilter === 'overstock') return status === 'Overstock';
+        return true;
+      });
     }
     
     // Filter by search term

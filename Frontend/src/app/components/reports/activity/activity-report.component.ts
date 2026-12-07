@@ -1,6 +1,6 @@
 // src/app/components/reports/activity/activity-report.component.ts
 
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, AfterViewInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -16,12 +16,14 @@ import { MatTableModule, MatTableDataSource } from '@angular/material/table';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatPaginatorModule, MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
-import { Router } from '@angular/router';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatSortModule } from '@angular/material/sort';
+import { Chart, registerables } from 'chart.js';
 import { ToastService } from '../../../core/services/toast.service';
 import { ExportService, ExportColumn } from '../../../core/services/export.service';
 import { AuditService } from '../../../core/services/audit.service';
+
+Chart.register(...registerables);
 
 interface AuditLogDto {
   auditLogId: number;
@@ -59,7 +61,7 @@ interface AuditSummaryDto {
     MatDatepickerModule, MatNativeDateModule,
     MatProgressSpinnerModule, MatTableModule,
     MatDividerModule, MatChipsModule, MatTooltipModule,
-    MatPaginatorModule, MatSortModule,MatSelectModule,
+    MatPaginatorModule, MatSortModule, MatSelectModule
   ],
   template: `
     <div class="activity-report-container">
@@ -71,92 +73,108 @@ interface AuditSummaryDto {
           </div>
           <div>
             <h1>Activity Report</h1>
-            <p class="header-subtitle">Complete system activity history</p>
+            <p class="header-subtitle">Complete real-time audit trail &amp; system activity history</p>
           </div>
         </div>
         <div class="header-right">
-          <button mat-raised-button color="primary" (click)="loadReport()" [disabled]="loading">
-            <mat-icon>refresh</mat-icon> Refresh
-          </button>
-          <button mat-stroked-button (click)="exportPDF()">
+          <button mat-raised-button class="btn-export btn-pdf" (click)="exportPDF()" [disabled]="loading || activities.length === 0">
             <mat-icon>picture_as_pdf</mat-icon> PDF
           </button>
-          <button mat-stroked-button (click)="exportExcel()">
-            <mat-icon>table_chart</mat-icon> Excel
+          <button mat-raised-button class="btn-export btn-excel" (click)="exportExcel()" [disabled]="loading || activities.length === 0">
+            <mat-icon>grid_on</mat-icon> Excel
+          </button>
+          <button mat-raised-button class="btn-export btn-csv" (click)="exportCSV()" [disabled]="loading || activities.length === 0">
+            <mat-icon>text_snippet</mat-icon> CSV
+          </button>
+          <button mat-raised-button class="btn-refresh" (click)="loadReport()" [disabled]="loading">
+            <mat-icon [class.spinning]="loading">refresh</mat-icon>
+            {{ loading ? 'Loading...' : 'Refresh' }}
           </button>
         </div>
       </header>
 
-      <!-- Loading -->
-      <div *ngIf="loading" class="loading-state">
-        <mat-spinner diameter="48"></mat-spinner>
-        <p>Loading activity report...</p>
-      </div>
+      <!-- Quick Presets & Date Filter -->
+      <div class="filter-bar">
+        <div class="preset-pills">
+          <button type="button" class="preset-pill" [class.active]="activePreset === 'today'" (click)="setPreset('today')">Today</button>
+          <button type="button" class="preset-pill" [class.active]="activePreset === 'week'" (click)="setPreset('week')">Last 7 Days</button>
+          <button type="button" class="preset-pill" [class.active]="activePreset === 'month'" (click)="setPreset('month')">This Month</button>
+          <button type="button" class="preset-pill" [class.active]="activePreset === 'all'" (click)="setPreset('all')">All Time</button>
+        </div>
 
-      <!-- Report Content -->
-      <div *ngIf="!loading && summary">
-        
-        <!-- Date Range Filter -->
-        <div class="filter-bar">
-          <mat-form-field appearance="outline">
+        <div class="date-controls">
+          <mat-form-field appearance="outline" class="compact-field">
             <mat-label>From Date</mat-label>
             <input matInput [matDatepicker]="fromPicker" [(ngModel)]="fromDate">
             <mat-datepicker-toggle matSuffix [for]="fromPicker"></mat-datepicker-toggle>
             <mat-datepicker #fromPicker></mat-datepicker>
           </mat-form-field>
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" class="compact-field">
             <mat-label>To Date</mat-label>
             <input matInput [matDatepicker]="toPicker" [(ngModel)]="toDate">
             <mat-datepicker-toggle matSuffix [for]="toPicker"></mat-datepicker-toggle>
             <mat-datepicker #toPicker></mat-datepicker>
           </mat-form-field>
-          <button mat-raised-button color="primary" (click)="applyDateFilter()">
+          <button mat-raised-button color="primary" class="apply-btn" (click)="applyDateFilter()">
             <mat-icon>filter_list</mat-icon> Apply
           </button>
-          <button mat-stroked-button (click)="clearFilters()">
-            <mat-icon>clear</mat-icon> Clear
+          <button mat-stroked-button class="clear-btn" (click)="clearFilters()">
+            <mat-icon>restart_alt</mat-icon> Reset
           </button>
         </div>
+      </div>
 
-        <!-- Summary Cards -->
-        <div class="summary-cards">
-          <div class="summary-card total">
-            <div class="card-icon"><mat-icon>analytics</mat-icon></div>
-            <div class="card-content">
-              <span class="card-value">{{ summary.totalActivities | number }}</span>
-              <span class="card-label">Total Activities</span>
-            </div>
-          </div>
-          <div class="summary-card today">
-            <div class="card-icon"><mat-icon>today</mat-icon></div>
-            <div class="card-content">
-              <span class="card-value">{{ summary.todayActivities | number }}</span>
-              <span class="card-label">Today</span>
-            </div>
-          </div>
-          <div class="summary-card week">
-            <div class="card-icon"><mat-icon>date_range</mat-icon></div>
-            <div class="card-content">
-              <span class="card-value">{{ summary.weekActivities | number }}</span>
-              <span class="card-label">This Week</span>
-            </div>
-          </div>
-          <div class="summary-card month">
-            <div class="card-icon"><mat-icon>calendar_month</mat-icon></div>
-            <div class="card-content">
-              <span class="card-value">{{ summary.monthActivities | number }}</span>
-              <span class="card-label">This Month</span>
-            </div>
+      <!-- Loading -->
+      <div *ngIf="loading" class="loading-state">
+        <mat-spinner diameter="44"></mat-spinner>
+        <p>Loading system activity report...</p>
+      </div>
+
+      <!-- Summary Cards -->
+      <div *ngIf="!loading" class="summary-cards">
+        <div class="summary-card total">
+          <div class="card-icon"><mat-icon>analytics</mat-icon></div>
+          <div class="card-content">
+            <span class="card-value">{{ (summary?.totalActivities ?? totalCount) | number }}</span>
+            <span class="card-label">Total Activities</span>
           </div>
         </div>
+        <div class="summary-card today">
+          <div class="card-icon"><mat-icon>today</mat-icon></div>
+          <div class="card-content">
+            <span class="card-value">{{ (summary?.todayActivities ?? 0) | number }}</span>
+            <span class="card-label">Today</span>
+          </div>
+        </div>
+        <div class="summary-card week">
+          <div class="card-icon"><mat-icon>date_range</mat-icon></div>
+          <div class="card-content">
+            <span class="card-value">{{ (summary?.weekActivities ?? 0) | number }}</span>
+            <span class="card-label">Last 7 Days</span>
+          </div>
+        </div>
+        <div class="summary-card month">
+          <div class="card-icon"><mat-icon>calendar_month</mat-icon></div>
+          <div class="card-content">
+            <span class="card-value">{{ (summary?.monthActivities ?? 0) | number }}</span>
+            <span class="card-label">This Month</span>
+          </div>
+        </div>
+      </div>
 
-        <!-- Charts Row -->
-        <div class="charts-row">
-          <!-- By Entity Type -->
-          <div class="chart-card">
-            <h3>📊 By Entity Type</h3>
+      <!-- Charts & Distribution Row -->
+      <div *ngIf="!loading && summary && (entityTypeList.length > 0 || actionList.length > 0)" class="charts-row">
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <h3><mat-icon>donut_large</mat-icon> Activity by Module</h3>
+            <span class="badge-pill">{{ entityTypeList.length }} Modules</span>
+          </div>
+          <div class="chart-body">
+            <div class="canvas-wrap">
+              <canvas #entityChartCanvas></canvas>
+            </div>
             <div class="chart-items">
-              <div class="chart-item" *ngFor="let item of entityTypeList | slice:0:8">
+              <div class="chart-item" *ngFor="let item of entityTypeList | slice:0:6">
                 <span class="chart-label">{{ item.key }}</span>
                 <div class="chart-bar-track">
                   <div class="chart-bar" [style.width.%]="getPercentage(item.value, summary.totalActivities)"></div>
@@ -165,121 +183,194 @@ interface AuditSummaryDto {
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- By Action -->
-          <div class="chart-card">
-            <h3>⚡ By Action</h3>
-            <div class="chart-items">
-              <div class="chart-item" *ngFor="let item of actionList | slice:0:8">
-                <span class="chart-label">{{ item.key }}</span>
-                <div class="chart-bar-track">
-                  <div class="chart-bar" [style.width.%]="getPercentage(item.value, summary.totalActivities)"></div>
-                </div>
-                <span class="chart-value">{{ item.value }}</span>
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <h3><mat-icon>bolt</mat-icon> Activity by Action</h3>
+            <span class="badge-pill">{{ actionList.length }} Actions</span>
+          </div>
+          <div class="chart-items action-bars">
+            <div class="chart-item" *ngFor="let item of actionList | slice:0:8">
+              <span class="chart-label">{{ item.key }}</span>
+              <div class="chart-bar-track">
+                <div class="chart-bar" [style.width.%]="getPercentage(item.value, summary.totalActivities)"
+                     [style.background]="getActionColor(item.key)"></div>
               </div>
+              <span class="chart-value">{{ item.value }}</span>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Activity Table -->
-        <div class="table-card">
-          <div class="table-header">
-            <h3>📋 Recent Activities</h3>
-            <div class="table-actions">
-              <mat-form-field appearance="outline" class="search-field">
-                <mat-label>Search</mat-label>
-                <input matInput (keyup)="applyFilter($event)" placeholder="Search activities...">
-                <mat-icon matSuffix>search</mat-icon>
-              </mat-form-field>
-              <mat-form-field appearance="outline" class="filter-field">
-                <mat-label>Entity Type</mat-label>
-                <mat-select [(value)]="entityTypeFilter" (selectionChange)="applyEntityFilter()">
-                  <mat-option value="all">All</mat-option>
-                  <mat-option *ngFor="let type of entityTypeOptions" [value]="type.value">
-                    {{ type.label }}
-                  </mat-option>
-                </mat-select>
-              </mat-form-field>
-              <mat-form-field appearance="outline" class="filter-field">
-                <mat-label>Action</mat-label>
-                <mat-select [(value)]="actionFilter" (selectionChange)="applyActionFilter()">
-                  <mat-option value="all">All</mat-option>
-                  <mat-option *ngFor="let act of actionOptions" [value]="act.value">
-                    {{ act.label }}
-                  </mat-option>
-                </mat-select>
-              </mat-form-field>
+      <!-- Activity Table -->
+      <div *ngIf="!loading" class="table-card">
+        <div class="table-header">
+          <div class="table-title-row">
+            <h3><mat-icon>list_alt</mat-icon> Activity Timeline</h3>
+            <span class="record-pill">{{ totalCount }} total records</span>
+          </div>
+          <div class="table-actions">
+            <mat-form-field appearance="outline" class="search-field">
+              <mat-label>Search</mat-label>
+              <input matInput [(ngModel)]="searchTerm" (keyup.enter)="applySearch()" (input)="onSearchInput()" placeholder="Search invoice, product, user, details...">
+              <mat-icon matSuffix>search</mat-icon>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>Module</mat-label>
+              <mat-select [(value)]="entityTypeFilter" (selectionChange)="applyEntityFilter()">
+                <mat-option value="all">All Modules</mat-option>
+                <mat-option *ngFor="let type of entityTypeOptions" [value]="type.value">
+                  {{ type.label }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>Action</mat-label>
+              <mat-select [(value)]="actionFilter" (selectionChange)="applyActionFilter()">
+                <mat-option value="all">All Actions</mat-option>
+                <mat-option *ngFor="let act of actionOptions" [value]="act.value">
+                  {{ act.label }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table mat-table [dataSource]="dataSource" matSort class="modern-table">
+
+            <ng-container matColumnDef="entityTypeName">
+              <th mat-header-cell *matHeaderCellDef>Module</th>
+              <td mat-cell *matCellDef="let row">
+                <span class="module-pill">{{ row.entityTypeName }}</span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="entityId">
+              <th mat-header-cell *matHeaderCellDef>Ref ID</th>
+              <td mat-cell *matCellDef="let row" class="mono-cell">#{{ row.entityId }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="actionName">
+              <th mat-header-cell *matHeaderCellDef>Action</th>
+              <td mat-cell *matCellDef="let row">
+                <span class="action-badge" [style.background]="getActionColor(row.actionName)">
+                  {{ row.actionName }}
+                </span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="performedBy">
+              <th mat-header-cell *matHeaderCellDef>User</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="user-cell">
+                  <span class="user-avatar">{{ (row.performedBy || 'S').charAt(0).toUpperCase() }}</span>
+                  <span>{{ row.performedBy || 'System' }}</span>
+                </div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="changedFields">
+              <th mat-header-cell *matHeaderCellDef>Summary &amp; Details</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="details-cell">
+                  <span class="detail-main">{{ row.changedFields || '—' }}</span>
+                  <span class="detail-sub" *ngIf="row.additionalInfo">{{ row.additionalInfo }}</span>
+                </div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="createdAt">
+              <th mat-header-cell *matHeaderCellDef>Timestamp</th>
+              <td mat-cell *matCellDef="let row" class="mono-cell">
+                {{ row.createdAt | date:'dd MMM yyyy, hh:mm a' }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef>Inspect</th>
+              <td mat-cell *matCellDef="let row">
+                <button mat-icon-button color="primary" matTooltip="Inspect activity" (click)="openDetail(row)">
+                  <mat-icon>visibility</mat-icon>
+                </button>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="clickable-row" (click)="openDetail(row)"></tr>
+
+            <tr class="mat-row" *matNoDataRow>
+              <td class="mat-cell" [attr.colspan]="displayedColumns.length">
+                <div class="no-data">
+                  <mat-icon>history</mat-icon>
+                  <p>No activities found for this filter</p>
+                  <span>Try selecting "All Time" or resetting filters</span>
+                </div>
+              </td>
+            </tr>
+          </table>
+
+          <mat-paginator
+            [pageSizeOptions]="[10, 25, 50, 100]"
+            [pageSize]="pageSize"
+            [pageIndex]="currentPage - 1"
+            [length]="totalCount"
+            (page)="onPageChange($event)"
+            showFirstLastButtons>
+          </mat-paginator>
+        </div>
+      </div>
+
+      <!-- Detail Modal -->
+      <div class="modal-backdrop" *ngIf="selectedActivity" (click)="closeDetail()">
+        <div class="detail-modal" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="action-badge" [style.background]="getActionColor(selectedActivity.actionName)">
+                {{ selectedActivity.actionName }}
+              </span>
+              <h3>{{ selectedActivity.entityTypeName }} #{{ selectedActivity.entityId }}</h3>
+            </div>
+            <button mat-icon-button (click)="closeDetail()">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          <mat-divider></mat-divider>
+          <div class="modal-body">
+            <div class="meta-grid">
+              <div class="meta-box">
+                <span class="meta-k">Performed By</span>
+                <span class="meta-v">{{ selectedActivity.performedBy || 'System' }}</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-k">Timestamp</span>
+                <span class="meta-v">{{ selectedActivity.createdAt | date:'medium' }}</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-k">Module</span>
+                <span class="meta-v">{{ selectedActivity.entityTypeName }}</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-k">IP Address</span>
+                <span class="meta-v">{{ selectedActivity.ipAddress || '127.0.0.1' }}</span>
+              </div>
+            </div>
+            <div class="detail-block" *ngIf="selectedActivity.changedFields">
+              <span class="block-label">Summary</span>
+              <p>{{ selectedActivity.changedFields }}</p>
+            </div>
+            <div class="detail-block" *ngIf="selectedActivity.additionalInfo">
+              <span class="block-label">Additional Details</span>
+              <p>{{ selectedActivity.additionalInfo }}</p>
+            </div>
+            <div class="detail-block" *ngIf="selectedActivity.newValue">
+              <span class="block-label">Snapshot Payload</span>
+              <pre class="json-pre">{{ selectedActivity.newValue }}</pre>
             </div>
           </div>
-
-          <div class="table-container">
-            <table mat-table [dataSource]="dataSource" matSort>
-
-              <ng-container matColumnDef="entityTypeName">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Entity</th>
-                <td mat-cell *matCellDef="let row">{{ row.entityTypeName }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="entityId">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>ID</th>
-                <td mat-cell *matCellDef="let row">#{{ row.entityId }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="actionName">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Action</th>
-                <td mat-cell *matCellDef="let row">
-                  <span class="action-badge" [style.background]="getActionColor(row.actionName)">
-                    {{ row.actionName }}
-                  </span>
-                </td>
-              </ng-container>
-
-              <ng-container matColumnDef="performedBy">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>User</th>
-                <td mat-cell *matCellDef="let row">{{ row.performedBy || 'System' }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="changedFields">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Changes</th>
-                <td mat-cell *matCellDef="let row">{{ row.changedFields || '—' }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="createdAt">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Time</th>
-                <td mat-cell *matCellDef="let row">{{ row.createdAt | date:'dd MMM yyyy, hh:mm a' }}</td>
-              </ng-container>
-
-              <ng-container matColumnDef="actions">
-                <th mat-header-cell *matHeaderCellDef>Actions</th>
-                <td mat-cell *matCellDef="let row">
-                  <button mat-icon-button matTooltip="View Details" (click)="viewDetail(row.auditLogId)">
-                    <mat-icon>visibility</mat-icon>
-                  </button>
-                </td>
-              </ng-container>
-
-              <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-              <mat-row *matRowDef="let row; columns: displayedColumns"></mat-row>
-
-              <tr class="mat-row" *matNoDataRow>
-                <td class="mat-cell" [attr.colspan]="displayedColumns.length">
-                  <div class="no-data">
-                    <mat-icon>history</mat-icon>
-                    <p>No activities found</p>
-                    <span>Try adjusting your filters</span>
-                  </div>
-                </td>
-              </tr>
-
-            </table>
-
-            <mat-paginator 
-              [pageSizeOptions]="[10, 25, 50, 100]"
-              [pageSize]="pageSize"
-              [length]="totalCount"
-              (page)="onPageChange($event)"
-              showFirstLastButtons>
-            </mat-paginator>
+          <div class="modal-footer">
+            <button mat-stroked-button (click)="closeDetail()">Close</button>
           </div>
         </div>
       </div>
@@ -290,6 +381,7 @@ interface AuditSummaryDto {
       padding: 24px;
       background: #f1f5f9;
       min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     .report-header {
@@ -298,260 +390,382 @@ interface AuditSummaryDto {
       align-items: center;
       background: white;
       padding: 20px 24px;
-      border-radius: 12px;
-      margin-bottom: 24px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      border-radius: 16px;
+      margin-bottom: 20px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 14px;
     }
 
     .header-left { display: flex; align-items: center; gap: 16px; }
     .header-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #1a237e, #283593);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 52px; height: 52px; border-radius: 14px;
+      background: linear-gradient(135deg, #312e81, #4f46e5);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 18px rgba(79, 70, 229, 0.25);
     }
     .header-icon mat-icon { color: white; font-size: 28px; width: 28px; height: 28px; }
-    .header-left h1 { margin: 0; font-size: 24px; font-weight: 700; color: #0f172a; }
-    .header-subtitle { margin: 4px 0 0; font-size: 14px; color: #64748b; }
+    .header-left h1 { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+    .header-subtitle { margin: 4px 0 0; font-size: 13px; color: #64748b; }
 
-    .header-right { display: flex; gap: 12px; flex-wrap: wrap; }
+    .header-right { display: flex; gap: 10px; flex-wrap: wrap; }
+    .header-right button { border-radius: 10px !important; font-weight: 600 !important; }
+    .btn-pdf { background: #dc2626 !important; color: white !important; }
+    .btn-excel { background: #16a34a !important; color: white !important; }
+    .btn-csv { background: #2563eb !important; color: white !important; }
+    .btn-refresh { background: #1e293b !important; color: white !important; }
+    .spinning { animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     .filter-bar {
       background: white;
-      border-radius: 12px;
+      border-radius: 16px;
       padding: 16px 20px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
+      border: 1px solid #e2e8f0;
       display: flex;
-      gap: 12px;
+      justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
+      gap: 14px;
     }
-    .filter-bar mat-form-field { width: 180px; }
+
+    .preset-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .preset-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .preset-pill:hover { border-color: #4f46e5; color: #4f46e5; }
+    .preset-pill.active { background: #4f46e5; border-color: #4f46e5; color: white; }
+
+    .date-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .compact-field { width: 165px; }
+    ::ng-deep .compact-field .mat-mdc-form-field-subscript-wrapper { display: none; }
 
     .loading-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 80px 20px;
-      background: white;
-      border-radius: 12px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 72px 20px; background: white; border-radius: 16px; border: 1px solid #e2e8f0;
     }
-    .loading-state p { margin-top: 16px; color: #64748b; }
+    .loading-state p { margin-top: 14px; color: #64748b; font-weight: 500; }
 
     .summary-cards {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 16px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
 
     .summary-card {
       background: white;
-      border-radius: 12px;
-      padding: 18px 22px;
+      border-radius: 16px;
+      padding: 18px 20px;
       display: flex;
       align-items: center;
-      gap: 16px;
-      border-left: 4px solid #1a237e;
+      gap: 14px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      border-left: 4px solid #4f46e5;
     }
-    .summary-card.total { border-left-color: #1a237e; }
+    .summary-card.total { border-left-color: #4f46e5; }
     .summary-card.today { border-left-color: #f59e0b; }
     .summary-card.week { border-left-color: #3b82f6; }
-    .summary-card.month { border-left-color: #22c55e; }
+    .summary-card.month { border-left-color: #10b981; }
 
     .card-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #f1f5f9;
+      width: 46px; height: 46px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: #eef2ff; color: #4f46e5;
     }
-    .card-icon mat-icon { font-size: 22px; width: 22px; height: 22px; }
-
+    .today .card-icon { background: #fef3c7; color: #d97706; }
+    .week .card-icon { background: #dbeafe; color: #2563eb; }
+    .month .card-icon { background: #d1fae5; color: #059669; }
     .card-content { display: flex; flex-direction: column; }
-    .card-value { font-size: 24px; font-weight: 700; color: #0f172a; }
-    .card-label { font-size: 13px; color: #94a3b8; }
+    .card-value { font-size: 24px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .card-label { font-size: 12px; font-weight: 500; color: #64748b; }
 
     .charts-row {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1.2fr 1fr;
       gap: 20px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
 
     .chart-card {
       background: white;
-      border-radius: 12px;
+      border-radius: 16px;
       padding: 20px 24px;
+      border: 1px solid #e2e8f0;
     }
-    .chart-card h3 { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: #0f172a; }
+    .chart-card-head {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+    }
+    .chart-card-head h3 {
+      margin: 0; font-size: 15px; font-weight: 700; color: #0f172a;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .chart-card-head mat-icon { color: #4f46e5; font-size: 20px; width: 20px; height: 20px; }
+    .badge-pill, .record-pill {
+      padding: 4px 10px; border-radius: 999px; background: #eef2ff;
+      color: #4f46e5; font-size: 11px; font-weight: 600;
+    }
 
-    .chart-items { display: flex; flex-direction: column; gap: 6px; }
+    .chart-body { display: grid; grid-template-columns: 170px 1fr; gap: 18px; align-items: center; }
+    .canvas-wrap { width: 170px; height: 170px; position: relative; }
+    .chart-items { display: flex; flex-direction: column; gap: 10px; }
     .chart-item { display: flex; align-items: center; gap: 10px; }
-    .chart-label { font-size: 12px; color: #475569; min-width: 100px; }
-    .chart-bar-track { flex: 1; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; }
-    .chart-bar { height: 100%; background: linear-gradient(90deg, #1a237e, #3b82f6); border-radius: 4px; transition: width 0.5s ease; }
-    .chart-value { font-size: 12px; font-weight: 600; color: #0f172a; min-width: 30px; text-align: right; }
+    .chart-label { font-size: 12px; font-weight: 500; color: #475569; min-width: 95px; }
+    .chart-bar-track { flex: 1; height: 8px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+    .chart-bar { height: 100%; background: linear-gradient(90deg, #4f46e5, #3b82f6); border-radius: 999px; transition: width 0.4s ease; }
+    .chart-value { font-size: 12px; font-weight: 700; color: #0f172a; min-width: 34px; text-align: right; }
 
     .table-card {
       background: white;
-      border-radius: 12px;
+      border-radius: 16px;
+      border: 1px solid #e2e8f0;
       overflow: hidden;
     }
-
     .table-header {
-      padding: 16px 20px;
+      padding: 18px 22px;
       border-bottom: 1px solid #e2e8f0;
     }
-    .table-header h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; color: #0f172a; }
-
-    .table-actions {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
+    .table-title-row {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
     }
-    .search-field { flex: 2; min-width: 200px; }
-    .filter-field { flex: 0.8; min-width: 140px; }
-
-    .table-container { padding: 0 20px; overflow-x: auto; }
-    ::ng-deep .table-container th.mat-header-cell {
-      background: #f8fafc !important;
-      color: #0f172a !important;
-      font-weight: 600 !important;
-      font-size: 11px !important;
-      padding: 12px 16px !important;
-      border-bottom: 2px solid #e2e8f0;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
+    .table-title-row h3 {
+      margin: 0; font-size: 16px; font-weight: 700; color: #0f172a;
+      display: flex; align-items: center; gap: 8px;
     }
-    ::ng-deep .table-container td.mat-cell {
-      padding: 10px 16px !important;
-      font-size: 13px;
-      border-bottom: 1px solid #f1f5f9;
-    }
+    .table-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .search-field { flex: 2; min-width: 220px; }
+    .filter-field { flex: 1; min-width: 150px; }
+    ::ng-deep .table-actions .mat-mdc-form-field-subscript-wrapper { display: none; }
 
+    .table-container { overflow-x: auto; }
+    .modern-table { width: 100%; }
+    .modern-table th {
+      background: #f8fafc; color: #475569; font-weight: 700; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .clickable-row { cursor: pointer; transition: background 0.15s ease; }
+    .clickable-row:hover { background: #f8fafc; }
+
+    .module-pill {
+      display: inline-block; padding: 4px 10px; border-radius: 8px;
+      background: #eef2ff; color: #3730a3; font-size: 12px; font-weight: 600;
+    }
+    .mono-cell { font-variant-numeric: tabular-nums; font-size: 12px; color: #475569; white-space: nowrap; }
     .action-badge {
-      padding: 3px 12px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 600;
-      color: white;
+      display: inline-block; padding: 4px 11px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; color: white; white-space: nowrap;
     }
+    .user-cell { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #0f172a; }
+    .user-avatar {
+      width: 26px; height: 26px; border-radius: 50%; background: #e0e7ff; color: #3730a3;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+    }
+    .details-cell { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
+    .detail-main { font-size: 13px; font-weight: 600; color: #0f172a; }
+    .detail-sub { font-size: 11px; color: #64748b; }
 
-    .no-data {
-      text-align: center;
-      padding: 40px 20px;
-      color: #94a3b8;
-    }
+    .no-data { text-align: center; padding: 48px 20px; color: #94a3b8; }
     .no-data mat-icon { font-size: 48px; width: 48px; height: 48px; color: #cbd5e1; }
-    .no-data p { margin: 8px 0 4px; font-size: 16px; color: #475569; }
-    .no-data span { font-size: 13px; }
+    .no-data p { margin: 8px 0 4px; font-size: 15px; font-weight: 600; color: #475569; }
+    .no-data span { font-size: 12px; }
 
-    @media (max-width: 768px) {
-      .summary-cards { grid-template-columns: 1fr 1fr; }
-      .charts-row { grid-template-columns: 1fr; }
-      .filter-bar { flex-direction: column; }
-      .filter-bar mat-form-field { width: 100%; }
-      .table-actions { flex-direction: column; }
-      .search-field, .filter-field { width: 100%; flex: unset; }
-      .report-header { flex-direction: column; align-items: stretch; }
-      .header-right { flex-wrap: wrap; }
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px;
+      backdrop-filter: blur(2px);
     }
+    .detail-modal {
+      background: white; border-radius: 16px; width: 100%; max-width: 560px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.25); overflow: hidden;
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center; padding: 16px 20px;
+    }
+    .modal-title-group { display: flex; align-items: center; gap: 10px; }
+    .modal-title-group h3 { margin: 0; font-size: 17px; font-weight: 700; color: #0f172a; }
+    .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .meta-box { background: #f8fafc; padding: 10px 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 2px; }
+    .meta-k { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; }
+    .meta-v { font-size: 13px; color: #0f172a; font-weight: 600; }
+    .detail-block { display: flex; flex-direction: column; gap: 4px; }
+    .block-label { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; }
+    .detail-block p { margin: 0; font-size: 13px; color: #1e293b; background: #f8fafc; padding: 10px 12px; border-radius: 8px; }
+    .json-pre {
+      margin: 0; font-size: 12px; background: #0f172a; color: #e2e8f0;
+      padding: 12px; border-radius: 8px; overflow-x: auto;
+    }
+    .modal-footer { padding: 12px 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; }
 
-    @media (max-width: 480px) {
+    /* Dark Mode */
+    :host-context(.dark-mode) .activity-report-container { background: #0f172a; }
+    :host-context(.dark-mode) .report-header,
+    :host-context(.dark-mode) .filter-bar,
+    :host-context(.dark-mode) .summary-card,
+    :host-context(.dark-mode) .chart-card,
+    :host-context(.dark-mode) .table-card,
+    :host-context(.dark-mode) .loading-state,
+    :host-context(.dark-mode) .detail-modal { background: #1e293b; border-color: #334155; color: #f8fafc; }
+    :host-context(.dark-mode) .header-left h1,
+    :host-context(.dark-mode) .card-value,
+    :host-context(.dark-mode) .chart-card-head h3,
+    :host-context(.dark-mode) .chart-value,
+    :host-context(.dark-mode) .table-title-row h3,
+    :host-context(.dark-mode) .detail-main,
+    :host-context(.dark-mode) .user-cell,
+    :host-context(.dark-mode) .modal-title-group h3,
+    :host-context(.dark-mode) .meta-v { color: #f8fafc; }
+    :host-context(.dark-mode) .modern-table th { background: #0f172a; color: #cbd5e1; }
+    :host-context(.dark-mode) .clickable-row:hover { background: #263348; }
+    :host-context(.dark-mode) .meta-box,
+    :host-context(.dark-mode) .detail-block p { background: #0f172a; color: #e2e8f0; }
+
+    @media (max-width: 960px) {
+      .summary-cards { grid-template-columns: repeat(2, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .activity-report-container { padding: 14px; }
       .summary-cards { grid-template-columns: 1fr; }
-      .activity-report-container { padding: 12px; }
+      .chart-body { grid-template-columns: 1fr; }
+      .canvas-wrap { margin: 0 auto; }
+      .compact-field { width: 100%; }
     }
   `]
 })
-export class ActivityReportComponent implements OnInit {
+export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy {
+  @ViewChild('entityChartCanvas') entityChartCanvas?: ElementRef<HTMLCanvasElement>;
+  private entityChart: Chart | null = null;
+  private searchTimer: any;
 
-  // ─── Data ──────────────────────────────────────────────────
   summary: AuditSummaryDto | null = null;
   activities: AuditLogDto[] = [];
   dataSource = new MatTableDataSource<AuditLogDto>([]);
-  
-  // ─── Filters ──────────────────────────────────────────────
+  selectedActivity: AuditLogDto | null = null;
+
   fromDate: Date | null = null;
   toDate: Date | null = null;
-  entityTypeFilter = 'all';
-  actionFilter = 'all';
+  activePreset: 'today' | 'week' | 'month' | 'all' | 'custom' = 'all';
+  entityTypeFilter: number | 'all' = 'all';
+  actionFilter: number | 'all' = 'all';
   searchTerm = '';
 
-  // ─── Pagination ───────────────────────────────────────────
   pageSize = 10;
   currentPage = 1;
   totalCount = 0;
 
-  // ─── UI State ─────────────────────────────────────────────
   loading = false;
   displayedColumns = ['entityTypeName', 'entityId', 'actionName', 'performedBy', 'changedFields', 'createdAt', 'actions'];
 
-  // ─── Options ──────────────────────────────────────────────
   entityTypeOptions = [
-    { value: 0, label: 'Product' },
-    { value: 1, label: 'Sale' },
-    { value: 2, label: 'Purchase' },
-    { value: 3, label: 'Customer' },
-    { value: 4, label: 'Supplier' },
-    { value: 5, label: 'Payment' },
-    { value: 6, label: 'Expense' },
-    { value: 7, label: 'Return' },
+    { value: 0, label: 'Sale' },
+    { value: 1, label: 'Purchase' },
+    { value: 2, label: 'Payment' },
+    { value: 3, label: 'Sale Return' },
+    { value: 4, label: 'Expense' },
+    { value: 5, label: 'Product' },
+    { value: 6, label: 'Customer' },
+    { value: 7, label: 'Supplier' },
     { value: 8, label: 'Stock Adjustment' },
     { value: 9, label: 'Category' },
     { value: 10, label: 'Brand' },
-    { value: 11, label: 'User' }
+    { value: 12, label: 'User' }
   ];
 
   actionOptions = [
     { value: 0, label: 'Created' },
     { value: 1, label: 'Updated' },
-    { value: 2, label: 'Deleted' },
-    { value: 3, label: 'Status Changed' },
     { value: 4, label: 'Paid' },
     { value: 5, label: 'Refunded' },
-    { value: 6, label: 'Approved' },
-    { value: 7, label: 'Rejected' },
-    { value: 8, label: 'Completed' },
-    { value: 9, label: 'Cancelled' }
+    { value: 6, label: 'Stock Adjusted' },
+    { value: 9, label: 'Received' },
+    { value: 10, label: 'Cancelled' },
+    { value: 11, label: 'Hold' },
+    { value: 12, label: 'Completed' }
   ];
 
   constructor(
     private auditService: AuditService,
     private toast: ToastService,
-    private exportService: ExportService,
-    private router: Router
+    private exportService: ExportService
   ) {}
 
   ngOnInit(): void {
-    // Set default dates
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.fromDate = firstDay;
-    this.toDate = today;
+    this.setPreset('all', false);
     this.loadReport();
+  }
+
+  ngAfterViewInit(): void {
+    this.renderChart();
+  }
+
+  ngOnDestroy(): void {
+    this.entityChart?.destroy();
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
+
+  private toLocalDateStr(d: Date): string {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  setPreset(preset: 'today' | 'week' | 'month' | 'all', reload: boolean = true): void {
+    this.activePreset = preset;
+    const today = new Date();
+    if (preset === 'today') {
+      this.fromDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      this.toDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    } else if (preset === 'week') {
+      const start = new Date(today);
+      start.setDate(today.getDate() - 6);
+      this.fromDate = start;
+      this.toDate = today;
+    } else if (preset === 'month') {
+      this.fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
+      this.toDate = today;
+    } else {
+      this.fromDate = null;
+      this.toDate = null;
+    }
+
+    if (reload) {
+      this.currentPage = 1;
+      this.loadActivities();
+    }
   }
 
   loadReport(): void {
     this.loading = true;
     this.auditService.getSummary().subscribe({
       next: (res) => {
-        if (res.success) {
+        if (res?.success && res.data) {
           this.summary = res.data;
-          console.log('📊 Summary:', this.summary);
+          setTimeout(() => this.renderChart(), 50);
         }
       },
-      error: (err) => {
-        console.error('❌ Summary error:', err);
+      error: () => {
+        this.summary = this.summary ?? {
+          totalActivities: 0,
+          todayActivities: 0,
+          weekActivities: 0,
+          monthActivities: 0,
+          byEntityType: {},
+          byAction: {}
+        };
       }
     });
 
@@ -560,68 +774,95 @@ export class ActivityReportComponent implements OnInit {
 
   loadActivities(): void {
     this.loading = true;
-    
     const params: any = {
       page: this.currentPage,
       pageSize: this.pageSize
     };
 
-    if (this.fromDate) {
-      params.fromDate = this.fromDate.toISOString().split('T')[0];
-    }
-    if (this.toDate) {
-      params.toDate = this.toDate.toISOString().split('T')[0];
-    }
-    if (this.entityTypeFilter !== 'all') {
-      params.entityType = parseInt(this.entityTypeFilter);
-    }
-    if (this.actionFilter !== 'all') {
-      params.action = parseInt(this.actionFilter);
-    }
-    if (this.searchTerm) {
-      params.searchTerm = this.searchTerm;
-    }
+    if (this.fromDate) params.fromDate = this.toLocalDateStr(this.fromDate);
+    if (this.toDate) params.toDate = this.toLocalDateStr(this.toDate);
+    if (this.entityTypeFilter !== 'all') params.entityType = this.entityTypeFilter;
+    if (this.actionFilter !== 'all') params.action = this.actionFilter;
+    if (this.searchTerm.trim()) params.searchTerm = this.searchTerm.trim();
 
     this.auditService.getHistory(params).subscribe({
       next: (res) => {
         this.loading = false;
-        if (res.success && res.data) {
-          this.activities = res.data.items || [];
-          this.totalCount = res.data.totalCount || 0;
+        if (res?.success) {
+          const items = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+          this.activities = items;
+          this.totalCount = res.totalCount ?? res.data?.totalCount ?? items.length;
           this.dataSource.data = this.activities;
-          console.log('📋 Activities:', this.activities);
+          setTimeout(() => this.renderChart(), 50);
         } else {
-          this.toast.error(res.message || 'Failed to load activities');
+          this.activities = [];
+          this.dataSource.data = [];
+          this.toast.error(res?.message || 'Failed to load activities.');
         }
       },
-      error: (err) => {
+      error: () => {
         this.loading = false;
-        console.error('❌ Activities error:', err);
-        this.toast.error('Failed to load activities');
+        this.activities = [];
+        this.dataSource.data = [];
+        this.toast.error('Failed to load activities.');
+      }
+    });
+  }
+
+  private renderChart(): void {
+    const canvas = this.entityChartCanvas?.nativeElement;
+    if (!canvas || !this.summary) return;
+    const entries = this.entityTypeList.slice(0, 6);
+    if (entries.length === 0) return;
+
+    this.entityChart?.destroy();
+    const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+    this.entityChart = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: entries.map(e => e.key),
+        datasets: [{
+          data: entries.map(e => e.value),
+          backgroundColor: palette,
+          borderWidth: 2,
+          borderColor: '#ffffff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '64%',
+        plugins: {
+          legend: { display: false }
+        }
       }
     });
   }
 
   applyDateFilter(): void {
+    this.activePreset = 'custom';
     this.currentPage = 1;
     this.loadActivities();
   }
 
   clearFilters(): void {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.fromDate = firstDay;
-    this.toDate = today;
     this.entityTypeFilter = 'all';
     this.actionFilter = 'all';
     this.searchTerm = '';
     this.currentPage = 1;
-    this.loadActivities();
+    this.setPreset('all', true);
   }
 
-  applyFilter(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.searchTerm = value;
+  onSearchInput(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      this.currentPage = 1;
+      this.loadActivities();
+    }, 300);
+  }
+
+  applySearch(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
     this.currentPage = 1;
     this.loadActivities();
   }
@@ -642,69 +883,83 @@ export class ActivityReportComponent implements OnInit {
     this.loadActivities();
   }
 
-  viewDetail(id: number): void {
-    this.router.navigate(['/audit', id]);
+  openDetail(row: AuditLogDto): void {
+    this.selectedActivity = row;
+  }
+
+  closeDetail(): void {
+    this.selectedActivity = null;
   }
 
   get entityTypeList(): { key: string; value: number }[] {
-    if (!this.summary) return [];
+    if (!this.summary?.byEntityType) return [];
     return Object.entries(this.summary.byEntityType)
       .map(([key, value]) => ({ key, value }))
       .sort((a, b) => b.value - a.value);
   }
 
   get actionList(): { key: string; value: number }[] {
-    if (!this.summary) return [];
+    if (!this.summary?.byAction) return [];
     return Object.entries(this.summary.byAction)
       .map(([key, value]) => ({ key, value }))
       .sort((a, b) => b.value - a.value);
   }
 
   getPercentage(value: number, total: number): number {
-    if (total === 0) return 0;
+    if (!total) return 0;
     return Math.round((value / total) * 100);
   }
 
   getActionColor(action: string): string {
     const colors: { [key: string]: string } = {
-      'Created': '#22c55e',
-      'Updated': '#3b82f6',
-      'Deleted': '#ef4444',
+      Created: '#10b981',
+      Updated: '#3b82f6',
+      Deleted: '#ef4444',
       'Status Changed': '#f59e0b',
-      'Paid': '#22c55e',
-      'Refunded': '#f59e0b',
-      'Approved': '#22c55e',
-      'Rejected': '#ef4444',
-      'Completed': '#22c55e',
-      'Cancelled': '#ef4444'
+      Paid: '#059669',
+      Refunded: '#f59e0b',
+      'Stock Adjusted': '#6366f1',
+      Received: '#06b6d4',
+      Approved: '#10b981',
+      Rejected: '#ef4444',
+      Completed: '#10b981',
+      Hold: '#f59e0b',
+      Cancelled: '#ef4444'
     };
     return colors[action] || '#64748b';
   }
 
-  // ─── Export Methods ──────────────────────────────────────
+  private getExportRows(): any[] {
+    return this.activities.map(a => ({
+      module: a.entityTypeName,
+      refId: `#${a.entityId}`,
+      action: a.actionName,
+      performedBy: a.performedBy || 'System',
+      summary: a.changedFields || '-',
+      details: a.additionalInfo || '-',
+      createdAt: new Date(a.createdAt).toLocaleString()
+    }));
+  }
+
+  private getExportColumns(): ExportColumn[] {
+    return [
+      { key: 'module', label: 'Module' },
+      { key: 'refId', label: 'Ref ID' },
+      { key: 'action', label: 'Action' },
+      { key: 'performedBy', label: 'User' },
+      { key: 'summary', label: 'Summary' },
+      { key: 'createdAt', label: 'Time' }
+    ];
+  }
 
   async exportPDF(): Promise<void> {
     if (this.activities.length === 0) {
       this.toast.warning('No data to export.');
       return;
     }
-
-    const columns: ExportColumn[] = [
-      { key: 'entityTypeName', label: 'Entity' },
-      { key: 'actionName', label: 'Action' },
-      { key: 'performedBy', label: 'User' },
-      { key: 'changedFields', label: 'Changes' },
-      { key: 'createdAt', label: 'Time' }
-    ];
-
-    const data = this.activities.map(a => ({
-      ...a,
-      createdAt: new Date(a.createdAt).toLocaleString()
-    }));
-
     await this.exportService.exportToPdf(
-      data, 
-      columns, 
+      this.getExportRows(),
+      this.getExportColumns(),
       `Activity Report - ${new Date().toLocaleDateString()}`,
       'Activity_Report'
     );
@@ -715,20 +970,14 @@ export class ActivityReportComponent implements OnInit {
       this.toast.warning('No data to export.');
       return;
     }
+    await this.exportService.exportToExcel(this.getExportRows(), this.getExportColumns(), 'Activity_Report');
+  }
 
-    const columns: ExportColumn[] = [
-      { key: 'entityTypeName', label: 'Entity' },
-      { key: 'actionName', label: 'Action' },
-      { key: 'performedBy', label: 'User' },
-      { key: 'changedFields', label: 'Changes' },
-      { key: 'createdAt', label: 'Time' }
-    ];
-
-    const data = this.activities.map(a => ({
-      ...a,
-      createdAt: new Date(a.createdAt).toLocaleString()
-    }));
-
-    await this.exportService.exportToExcel(data, columns, 'Activity_Report');
+  exportCSV(): void {
+    if (this.activities.length === 0) {
+      this.toast.warning('No data to export.');
+      return;
+    }
+    this.exportService.exportToCsv(this.getExportRows(), this.getExportColumns(), 'Activity_Report');
   }
 }

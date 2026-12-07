@@ -1,6 +1,6 @@
 // src/app/components/reports/profit-loss/profit-loss.component.ts
 
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -15,10 +15,13 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatTableModule } from '@angular/material/table';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Chart, registerables } from 'chart.js';
 import { ReportService } from '../../../core/services/report.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ExportService, ExportColumn } from '../../../core/services/export.service';
 import { ProfitLossReportDto } from '../../../models/report.model';
+
+Chart.register(...registerables);
 
 @Component({
   selector: 'app-profit-loss',
@@ -34,17 +37,17 @@ import { ProfitLossReportDto } from '../../../models/report.model';
   templateUrl: './profit-loss.component.html',
   styleUrls: ['./profit-loss.component.css']
 })
-export class ProfitLossComponent implements OnInit {
-[x: string]: any;
+export class ProfitLossComponent implements OnInit, OnDestroy {
+  @ViewChild('plChartCanvas') plChartCanvas?: ElementRef<HTMLCanvasElement>;
+  private chart: Chart | null = null;
 
-  // ─── Data ────────────────────────────────────────────────────
   data: ProfitLossReportDto | null = null;
   loading = false;
   fromDate: string = '';
   toDate: string = '';
+  activePreset: 'today' | 'week' | 'month' | 'lastMonth' | 'year' | 'custom' = 'month';
   expenseColumns = ['categoryName', 'amount', 'percentage'];
 
-  // ─── Summary Stats ──────────────────────────────────────────
   totalIncome = 0;
   totalExpense = 0;
   netProfit = 0;
@@ -58,10 +61,41 @@ export class ProfitLossComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.setPreset('month');
+  }
+
+  ngOnDestroy(): void {
+    this.chart?.destroy();
+  }
+
+  private formatDate(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  setPreset(preset: 'today' | 'week' | 'month' | 'lastMonth' | 'year'): void {
+    this.activePreset = preset;
     const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.fromDate = firstDay.toISOString().split('T')[0];
-    this.toDate = today.toISOString().split('T')[0];
+    if (preset === 'today') {
+      this.fromDate = this.formatDate(today);
+      this.toDate = this.formatDate(today);
+    } else if (preset === 'week') {
+      const s = new Date(today);
+      s.setDate(today.getDate() - 6);
+      this.fromDate = this.formatDate(s);
+      this.toDate = this.formatDate(today);
+    } else if (preset === 'month') {
+      this.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+      this.toDate = this.formatDate(today);
+    } else if (preset === 'lastMonth') {
+      this.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+      this.toDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 0));
+    } else {
+      this.fromDate = this.formatDate(new Date(today.getFullYear(), 0, 1));
+      this.toDate = this.formatDate(today);
+    }
     this.loadReport();
   }
 
@@ -78,21 +112,57 @@ export class ProfitLossComponent implements OnInit {
         if (res.success && res.data) {
           this.data = res.data;
           this.calculateStats();
-          this.toast.success('Profit & Loss loaded.');
+          setTimeout(() => this.renderChart(), 60);
         } else {
-          this.toast.error(res.message || 'Failed to load report.');
+          this.toast.error(res.message || 'Failed to load Profit & Loss report.');
         }
       },
       error: () => {
         this.loading = false;
-        this.toast.error('Network error.');
+        this.toast.error('Failed to load Profit & Loss report.');
+      }
+    });
+  }
+
+  private renderChart(): void {
+    const canvas = this.plChartCanvas?.nativeElement;
+    if (!canvas || !this.data) return;
+
+    this.chart?.destroy();
+    this.chart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: ['Net Sales', 'COGS', 'Gross Profit', 'Expenses', 'Net Profit'],
+        datasets: [{
+          label: 'Amount (৳)',
+          data: [
+            this.data.netSales,
+            this.data.costOfGoodsSold,
+            this.data.grossProfit,
+            this.data.totalExpenses,
+            this.data.netProfit
+          ],
+          backgroundColor: [
+            '#3b82f6',
+            '#f59e0b',
+            '#10b981',
+            '#ef4444',
+            this.data.netProfit >= 0 ? '#16a34a' : '#dc2626'
+          ],
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
       }
     });
   }
 
   calculateStats(): void {
     if (!this.data) return;
-    
     this.totalIncome = this.data.netSales || 0;
     this.totalExpense = this.data.totalExpenses || 0;
     this.netProfit = this.data.netProfit || 0;
@@ -117,18 +187,16 @@ export class ProfitLossComponent implements OnInit {
     if (this.netProfit < 0) return '#ef4444';
     return '#f59e0b';
   }
-  getBarColor(percentage: number): string {
-  if (percentage > 50) return '#22c55e'; // green
-  if (percentage > 25) return '#f59e0b'; // amber
-  if (percentage > 10) return '#f97316'; // orange
-  return '#ef4444'; // red
-}
 
-  // ─── Export Methods ──────────────────────────────────────────
+  getBarColor(percentage: number): string {
+    if (percentage > 50) return '#ef4444';
+    if (percentage > 25) return '#f97316';
+    if (percentage > 10) return '#f59e0b';
+    return '#3b82f6';
+  }
 
   getExportData(): any[] {
     if (!this.data) return [];
-    
     const rows = [
       { label: 'Gross Sales', value: this.data.grossSales },
       { label: 'Sales Discount', value: this.data.salesDiscount },
@@ -137,72 +205,44 @@ export class ProfitLossComponent implements OnInit {
       { label: 'Cost of Goods Sold', value: this.data.costOfGoodsSold },
       { label: 'Gross Profit', value: this.data.grossProfit }
     ];
-    
-    // Add expenses
     this.data.expenseBreakdown?.forEach(e => {
       rows.push({ label: `Expense: ${e.categoryName}`, value: e.amount });
     });
-    
-    // Add totals
     rows.push({ label: 'Total Expenses', value: this.data.totalExpenses });
     rows.push({ label: 'Net Profit', value: this.data.netProfit });
     rows.push({ label: 'Profit Margin (%)', value: this.data.profitMargin });
-    
     return rows;
   }
 
   async exportPDF(): Promise<void> {
-    if (!this.data) {
-      this.toast.warning('No data to export.');
-      return;
-    }
-    
+    if (!this.data) { this.toast.warning('No data to export.'); return; }
     const columns: ExportColumn[] = [
       { key: 'label', label: 'Particulars' },
       { key: 'value', label: 'Amount (Tk)' }
     ];
-    
     await this.exportService.exportToPdf(
-      this.getExportData(), 
-      columns, 
+      this.getExportData(),
+      columns,
       `Profit & Loss Report (${this.fromDate} - ${this.toDate})`,
       'Profit_Loss_Report'
     );
   }
 
   async exportExcel(): Promise<void> {
-    if (!this.data) {
-      this.toast.warning('No data to export.');
-      return;
-    }
-    
+    if (!this.data) { this.toast.warning('No data to export.'); return; }
     const columns: ExportColumn[] = [
       { key: 'label', label: 'Particulars' },
       { key: 'value', label: 'Amount (Tk)' }
     ];
-    
-    await this.exportService.exportToExcel(
-      this.getExportData(), 
-      columns, 
-      'Profit_Loss_Report'
-    );
+    await this.exportService.exportToExcel(this.getExportData(), columns, 'Profit_Loss_Report');
   }
 
-  async exportCSV(): Promise<void> {
-    if (!this.data) {
-      this.toast.warning('No data to export.');
-      return;
-    }
-    
+  exportCSV(): void {
+    if (!this.data) { this.toast.warning('No data to export.'); return; }
     const columns: ExportColumn[] = [
       { key: 'label', label: 'Particulars' },
       { key: 'value', label: 'Amount (Tk)' }
     ];
-    
-    this.exportService.exportToCsv(
-      this.getExportData(), 
-      columns, 
-      'Profit_Loss_Report'
-    );
+    this.exportService.exportToCsv(this.getExportData(), columns, 'Profit_Loss_Report');
   }
 }

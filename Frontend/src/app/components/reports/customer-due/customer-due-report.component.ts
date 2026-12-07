@@ -25,6 +25,7 @@ import { catchError, tap } from 'rxjs/operators';
 import { ReportService } from '../../../core/services/report.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ExportService } from '../../../core/services/export.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { CustomerDueReportDto } from '../../../models/report.model';
 import { ApiResponse } from '../../../models/auth.model';
 
@@ -104,7 +105,8 @@ export class CustomerDueReportComponent implements OnInit {
     private toast: ToastService,
     private exportService: ExportService,
     private router: Router,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private confirmService: ConfirmService
   ) {}
 
   ngOnInit(): void {
@@ -412,7 +414,7 @@ export class CustomerDueReportComponent implements OnInit {
     this.showCustomerDetails = true;
     this.toast.info(`📋 Viewing details for ${customer.customerName}`);
     
-    this.router.navigate(['/master/customer'], { 
+    this.router.navigate(['/master/customers'], { 
       queryParams: { 
         id: customer.customerId,
         view: 'details',
@@ -421,56 +423,36 @@ export class CustomerDueReportComponent implements OnInit {
     });
   }
 
-  // ─── ✅ Fixed: Send Reminder ──────────────────────────────────────
-  sendReminder(customer: CustomerDueReportDto): void {
+  async sendReminder(customer: CustomerDueReportDto): Promise<void> {
     if (!customer.customerId) {
       this.toast.warning('Customer ID not found.');
       return;
     }
 
     if ((customer.currentDue || 0) <= 0) {
-      this.toast.info(`✅ ${customer.customerName} has no pending dues.`);
+      this.toast.info(`${customer.customerName} has no pending dues.`);
       return;
     }
-    
-    if (!customer.phone) {
-      this.toast.warning(`No phone number found for ${customer.customerName}`);
-      return;
-    }
-    
-    const message = `📨 Send payment reminder to ${customer.customerName}?
-      
-      📊 Customer Details:
-      • Customer: ${customer.customerName}
-      • Phone: ${customer.phone || 'N/A'}
-      • Total Sale: ৳${(customer.totalSale || 0).toFixed(2)}
-      • Total Paid: ৳${(customer.totalPaid || 0).toFixed(2)}
-      • Current Due: ৳${(customer.currentDue || 0).toFixed(2)}
-      • Due Status: ${this.getDueStatus(customer.currentDue).label}
-      
-      Send reminder now?`;
-    
-    if (confirm(message)) {
+
+    const confirmed = await this.confirmService.ask({
+      title: `Send Payment Reminder`,
+      message: `Send payment reminder to ${customer.customerName} (${customer.phone || 'No phone'}) for due amount ৳${(customer.currentDue || 0).toFixed(2)}?`,
+      confirmText: 'Send Reminder',
+      cancelText: 'Cancel',
+      type: 'info'
+    });
+
+    if (confirmed) {
       this.toast.info(`Sending reminder to ${customer.customerName}...`);
-      
-      // ✅ Fixed: Add type annotations for response and error
       this.reportService.sendDueReminder(customer.customerId).subscribe({
         next: (response: any) => {
           if (response.success) {
-            this.toast.success(`📨 Reminder sent successfully to ${customer.customerName}`);
-            console.log('✅ Reminder sent:', {
-              customerId: customer.customerId,
-              customerName: customer.customerName,
-              phone: customer.phone,
-              dueAmount: customer.currentDue,
-              sentAt: new Date().toISOString()
-            });
+            this.toast.success(`Reminder recorded for ${customer.customerName}`);
           } else {
             this.toast.error(response.message || 'Failed to send reminder.');
           }
         },
-        error: (error: any) => {
-          console.error('Reminder error:', error);
+        error: () => {
           this.toast.error('Failed to send reminder. Please try again.');
         }
       });

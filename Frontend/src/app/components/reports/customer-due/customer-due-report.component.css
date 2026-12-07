@@ -800,3 +800,16 @@ mat-paginator {
     print-color-adjust: exact !important;
   }
 }
+
+
+:host-context(.dark-mode) .customer-due-container { background: #0f172a; }
+:host-context(.dark-mode) .report-header,
+:host-context(.dark-mode) .summary-card,
+:host-context(.dark-mode) .filter-card,
+:host-context(.dark-mode) .table-container,
+:host-context(.dark-mode) .loading-state,
+:host-context(.dark-mode) .empty-state { background: #1e293b !important; border-color: #334155 !important; color: #f8fafc; }
+:host-context(.dark-mode) .header-info h1,
+:host-context(.dark-mode) .card-value,
+:host-context(.dark-mode) .table-header h3,
+:host-context(.dark-mode) .customer-name { color: #f8fafc; }

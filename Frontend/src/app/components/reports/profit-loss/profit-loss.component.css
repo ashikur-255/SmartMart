@@ -440,3 +440,24 @@
   .grand-value { font-size: 20px; }
   .grand-label { font-size: 15px; }
 }
+
+
+.preset-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.preset-pill {
+  padding: 6px 13px; border-radius: 999px; border: 1px solid #cbd5e1;
+  background: #f8fafc; color: #475569; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.preset-pill.active { background: #4f46e5; border-color: #4f46e5; color: white; }
+.pl-chart-box { height: 240px; padding-top: 12px; position: relative; }
+
+:host-context(.dark-mode) .profit-loss-container { background: #0f172a; }
+:host-context(.dark-mode) .report-header,
+:host-context(.dark-mode) .summary-card,
+:host-context(.dark-mode) .filter-card,
+:host-context(.dark-mode) .section-card,
+:host-context(.dark-mode) .loading-state,
+:host-context(.dark-mode) .empty-state { background: #1e293b !important; border-color: #334155 !important; color: #f8fafc; }
+:host-context(.dark-mode) .header-left h1,
+:host-context(.dark-mode) .card-value,
+:host-context(.dark-mode) .pl-label,
+:host-context(.dark-mode) .pl-value { color: #f8fafc; }

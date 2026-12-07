@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Microsoft.OpenApi.Models;
+using SmartMart.Application.Interfaces.Audit;
 using SmartMart.Application.Interfaces.Auth;
 using SmartMart.Application.Interfaces.Dashboard;
 using SmartMart.Application.Interfaces.Expense;
@@ -13,6 +14,7 @@ using SmartMart.Application.Interfaces.Report;
 using SmartMart.Application.Interfaces.Return;
 using SmartMart.Application.Interfaces.Sales;
 using SmartMart.Infrastructure.Data;
+using SmartMart.Infrastructure.Services.Audit;
 using SmartMart.Infrastructure.Services.Auth;
 using SmartMart.Infrastructure.Services.Dashboard;
 using SmartMart.Infrastructure.Services.Expense;
@@ -117,7 +119,8 @@ namespace SmartMart.API.Extensions
             services.AddScoped<ISupplierService, SupplierService>();
             services.AddScoped<ICustomerService, CustomerService>();
 
-          services.AddScoped<IReportService, ReportService>();
+            services.AddScoped<IReportService, ReportService>();
+            services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IDashboardService, DashboardService>();
 
 

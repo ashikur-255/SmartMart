@@ -444,3 +444,23 @@
   .history-table th, .history-table td { padding: 4px 6px; }
   .history-summary { flex-wrap: wrap; gap: 8px; }
 }
+
+
+.stock-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.stock-pill {
+  padding: 6px 13px; border-radius: 999px; border: 1px solid #cbd5e1;
+  background: #f8fafc; color: #475569; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.stock-pill.active { background: #4f46e5; border-color: #4f46e5; color: white; }
+
+:host-context(.dark-mode) .stock-report-container { background: #0f172a; }
+:host-context(.dark-mode) .report-header,
+:host-context(.dark-mode) .stat-card,
+:host-context(.dark-mode) .filter-card,
+:host-context(.dark-mode) .table-container,
+:host-context(.dark-mode) .loading-state,
+:host-context(.dark-mode) .empty-state { background: #1e293b !important; border-color: #334155 !important; color: #f8fafc; }
+:host-context(.dark-mode) .header-left h1,
+:host-context(.dark-mode) .stat-value,
+:host-context(.dark-mode) .toolbar-title,
+:host-context(.dark-mode) .product-name { color: #f8fafc; }

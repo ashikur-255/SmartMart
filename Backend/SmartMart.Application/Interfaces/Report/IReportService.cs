@@ -1,8 +1,6 @@
-﻿using SmartMart.Application.Common;
+using SmartMart.Application.Common;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using static SmartMart.Application.DTOs.Report.ReportDtos;
 
@@ -37,5 +35,12 @@ namespace SmartMart.Application.Interfaces.Report
 
         // ── Customer Due ───────────────────────────────
         Task<ApiResponse<List<CustomerDueReportDto>>> GetCustomerDueReportAsync();
+        Task<ApiResponse<object>> SendCustomerDueReminderAsync(int customerId);
+
+        // ── Comparison & Analytics ─────────────────────
+        Task<ApiResponse<ComparisonReportDto>> GetComparisonReportAsync(string type, int period1, int period2);
+        Task<ApiResponse<SalesAnalyticsDto>> GetSalesAnalyticsAsync(DateTime? date = null);
+        Task<ApiResponse<InventoryAnalyticsDto>> GetInventoryAnalyticsAsync();
+        Task<ApiResponse<KpiDashboardDto>> GetKpiDashboardAsync();
     }
 }

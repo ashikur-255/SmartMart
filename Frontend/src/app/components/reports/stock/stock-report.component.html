@@ -79,6 +79,14 @@
         <mat-checkbox [(ngModel)]="showLowStockOnly" (change)="applyFilter()" class="filter-checkbox">
           <mat-icon>warning</mat-icon> Show Low Stock Only
         </mat-checkbox>
+
+        <div class="stock-pills">
+          <button type="button" class="stock-pill" [class.active]="statusFilter === 'all'" (click)="statusFilter = 'all'; applyFilter()">All</button>
+          <button type="button" class="stock-pill" [class.active]="statusFilter === 'optimal'" (click)="statusFilter = 'optimal'; applyFilter()">Optimal</button>
+          <button type="button" class="stock-pill" [class.active]="statusFilter === 'low'" (click)="statusFilter = 'low'; applyFilter()">Low Stock</button>
+          <button type="button" class="stock-pill" [class.active]="statusFilter === 'out'" (click)="statusFilter = 'out'; applyFilter()">Out of Stock</button>
+          <button type="button" class="stock-pill" [class.active]="statusFilter === 'overstock'" (click)="statusFilter = 'overstock'; applyFilter()">Overstock</button>
+        </div>
         
         <div class="filter-count">
           <span class="count-badge">{{ filtered.length }}</span>
@@ -115,7 +123,7 @@
       </div>
     </div>
 
-    <div class="table-wrapper">
+    <div class="table-wrapper" *ngIf="filtered.length > 0">
       <table mat-table [dataSource]="filtered" class="modern-table">
 
         <!-- Product Column -->
@@ -272,7 +280,7 @@
       </div>
       <h3>No Products Found</h3>
       <p>Try adjusting your search or filter criteria</p>
-      <button mat-raised-button (click)="search = ''; showLowStockOnly = false; applyFilter()">
+      <button mat-raised-button (click)="search = ''; showLowStockOnly = false; statusFilter = 'all'; applyFilter()">
         <mat-icon>restart_alt</mat-icon> Reset Filters
       </button>
     </div>
