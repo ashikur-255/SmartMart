@@ -1,0 +1,188 @@
+<div class="page-wrapper">
+
+  <!-- Hero Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <div class="header-icon theme-cyan">
+        <mat-icon>straighten</mat-icon>
+      </div>
+      <div>
+        <div class="title-row">
+          <h2>Units of Measurement</h2>
+          <span class="count-badge">{{ totalUnits }} {{ totalUnits === 1 ? 'Unit' : 'Units' }}</span>
+        </div>
+        <p class="header-subtitle">Configure product measurement units and short display symbols</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <button mat-stroked-button class="btn-pdf" (click)="exportPDF()" matTooltip="Export as PDF">
+        <mat-icon>picture_as_pdf</mat-icon> PDF
+      </button>
+      <button mat-stroked-button class="btn-excel" (click)="exportExcel()" matTooltip="Export as Excel">
+        <mat-icon>grid_on</mat-icon> Excel
+      </button>
+      <button mat-raised-button class="btn-primary" (click)="openNew()">
+        <mat-icon>add</mat-icon> New Unit
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="stats-grid">
+    <div class="stat-card accent-cyan">
+      <div class="stat-icon cyan">
+        <mat-icon>straighten</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Total Units</span>
+        <span class="stat-value">{{ totalUnits }}</span>
+      </div>
+    </div>
+
+    <div class="stat-card accent-emerald">
+      <div class="stat-icon emerald">
+        <mat-icon>filter_list</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Showing Results</span>
+        <span class="stat-value">{{ filtered.length }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="filter-search" subscriptSizing="dynamic">
+        <mat-label>Search Units</mat-label>
+        <input matInput [(ngModel)]="search" (input)="applyFilter()"
+               placeholder="Search by unit name or short code (e.g. pcs, kg)">
+        <mat-icon matPrefix>search</mat-icon>
+        <button *ngIf="search" matSuffix mat-icon-button type="button" (click)="search = ''; applyFilter()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </mat-form-field>
+
+      <button mat-stroked-button class="reset-btn" (click)="load(true)">
+        <mat-icon [class.spin]="loading">refresh</mat-icon> Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div *ngIf="loading" class="loading-state">
+    <mat-spinner diameter="40"></mat-spinner>
+    <p>Loading units...</p>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card" *ngIf="!loading && filtered.length > 0">
+    <div class="table-toolbar">
+      <span>Showing <strong>{{ filtered.length }}</strong> of <strong>{{ totalUnits }}</strong> units</span>
+    </div>
+
+    <div class="table-wrap">
+      <table mat-table [dataSource]="dataSource" matSort class="modern-table">
+
+        <ng-container matColumnDef="uomName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Unit Name</th>
+          <td mat-cell *matCellDef="let u">
+            <div class="entity-cell">
+              <div class="entity-avatar cyan">{{ u.shortName }}</div>
+              <div class="entity-main">
+                <span class="entity-title">{{ u.uomName }}</span>
+                <span class="entity-sub">ID #{{ u.uomId }}</span>
+              </div>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="shortName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Short Symbol</th>
+          <td mat-cell *matCellDef="let u">
+            <span class="badge-pill badge-code">{{ u.shortName }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let u">
+            <div class="actions-cell">
+              <button mat-icon-button class="btn-edit" (click)="openEdit(u)" matTooltip="Edit Unit">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button class="btn-delete" (click)="delete(u)" matTooltip="Delete Unit">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let r; columns: displayedColumns" class="table-row"></tr>
+      </table>
+    </div>
+
+    <mat-paginator [pageSizeOptions]="[5, 10, 25, 50]" [pageSize]="10" showFirstLastButtons></mat-paginator>
+  </div>
+
+  <!-- Empty State -->
+  <div class="empty-state" *ngIf="!loading && filtered.length === 0">
+    <div class="empty-icon">
+      <mat-icon>straighten</mat-icon>
+    </div>
+    <h3>No units found</h3>
+    <p *ngIf="units.length > 0">Try adjusting your search query</p>
+    <p *ngIf="units.length === 0">Add measurement units such as Pieces, Kilogram, or Liter</p>
+    <button mat-stroked-button (click)="resetFilters()" *ngIf="units.length > 0">
+      <mat-icon>filter_alt_off</mat-icon> Clear Search
+    </button>
+    <button mat-raised-button class="btn-primary" (click)="openNew()" *ngIf="units.length === 0">
+      <mat-icon>add</mat-icon> Add First Unit
+    </button>
+  </div>
+
+  <!-- Form Modal -->
+  <div class="form-overlay" *ngIf="showForm">
+    <div class="form-card">
+      <div class="form-header">
+        <div class="form-header-left">
+          <div class="form-header-badge">
+            <mat-icon>{{ editId ? 'edit' : 'straighten' }}</mat-icon>
+          </div>
+          <span class="form-title">{{ editId ? 'Edit Unit' : 'New Unit' }}</span>
+        </div>
+        <button mat-icon-button (click)="cancel()" type="button">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <mat-divider></mat-divider>
+
+      <form [formGroup]="form" class="form-body">
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-label>Unit Name *</mat-label>
+          <input matInput formControlName="uomName" placeholder="e.g. Kilogram, Piece, Liter">
+          <mat-error *ngIf="form.get('uomName')?.hasError('required')">Unit name is required</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-label>Short Code / Symbol *</mat-label>
+          <input matInput formControlName="shortName" placeholder="e.g. kg, pcs, L">
+          <mat-hint>Shown next to product prices &amp; stock quantities</mat-hint>
+          <mat-error *ngIf="form.get('shortName')?.hasError('required')">Short code is required</mat-error>
+        </mat-form-field>
+      </form>
+
+      <div class="form-actions">
+        <button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving">Cancel</button>
+        <button mat-raised-button class="btn-save" type="button" (click)="save()" [disabled]="saving || form.invalid">
+          <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
+          <mat-icon *ngIf="!saving">save</mat-icon>
+          {{ saving ? 'Saving...' : (editId ? 'Update Unit' : 'Save Unit') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

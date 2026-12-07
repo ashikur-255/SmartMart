@@ -1,196 +1,242 @@
 <div class="page-wrapper">
 
-  <!-- ─── Header ──────────────────────────────────────────── -->
+  <!-- Hero Header -->
   <div class="page-header">
     <div class="header-left">
-      <div class="header-icon">
-        <mat-icon>people</mat-icon>
+      <div class="header-icon theme-emerald">
+        <mat-icon>groups</mat-icon>
       </div>
       <div>
-        <h2>Customer List</h2>
-        <p class="header-subtitle">Manage your customers and track dues</p>
+        <div class="title-row">
+          <h2>Customers</h2>
+          <span class="count-badge">{{ totalCustomers }} {{ totalCustomers === 1 ? 'Customer' : 'Customers' }}</span>
+        </div>
+        <p class="header-subtitle">Manage customer directory, contact details, and receivable dues</p>
       </div>
     </div>
     <div class="header-right">
-      <span class="count-badge">{{ totalCustomers }} Customers</span>
       <button mat-stroked-button class="btn-pdf" (click)="exportPDF()" matTooltip="Export as PDF">
         <mat-icon>picture_as_pdf</mat-icon> PDF
       </button>
       <button mat-stroked-button class="btn-excel" (click)="exportExcel()" matTooltip="Export as Excel">
         <mat-icon>grid_on</mat-icon> Excel
       </button>
-      <button mat-raised-button class="btn-primary" (click)="openNew()">
-        <mat-icon>add</mat-icon> New Customer
+      <button mat-raised-button class="btn-primary emerald" (click)="openNew()">
+        <mat-icon>person_add</mat-icon> New Customer
       </button>
     </div>
   </div>
 
-  <!-- ─── Stats Grid ──────────────────────────────────────── -->
+  <!-- Stats Grid -->
   <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon total">
-        <mat-icon>people</mat-icon>
+    <div class="stat-card accent-emerald">
+      <div class="stat-icon emerald">
+        <mat-icon>groups</mat-icon>
       </div>
       <div class="stat-info">
         <span class="stat-label">Total Customers</span>
         <span class="stat-value">{{ totalCustomers }}</span>
       </div>
     </div>
-    <div class="stat-card warning" *ngIf="totalDue > 0">
-      <div class="stat-icon due">
-        <mat-icon>warning</mat-icon>
+
+    <div class="stat-card accent-rose">
+      <div class="stat-icon rose">
+        <mat-icon>account_balance_wallet</mat-icon>
       </div>
       <div class="stat-info">
         <span class="stat-label">Total Due</span>
         <span class="stat-value">৳{{ totalDue | number:'1.0-0' }}</span>
       </div>
     </div>
-    <div class="stat-card" *ngIf="customersWithDue > 0">
-      <div class="stat-icon pending">
-        <mat-icon>pending</mat-icon>
+
+    <div class="stat-card accent-amber">
+      <div class="stat-icon amber">
+        <mat-icon>pending_actions</mat-icon>
       </div>
       <div class="stat-info">
         <span class="stat-label">Customers with Due</span>
         <span class="stat-value">{{ customersWithDue }}</span>
       </div>
     </div>
+
+    <div class="stat-card accent-cyan">
+      <div class="stat-icon cyan">
+        <mat-icon>verified</mat-icon>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Clear Balance</span>
+        <span class="stat-value">{{ clearCustomers }}</span>
+      </div>
+    </div>
   </div>
 
-  <!-- ─── Filter Bar ───────────────────────────────────────── -->
+  <!-- Filter Bar -->
   <div class="filter-bar">
     <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-search">
-        <mat-label>🔍 Search</mat-label>
+      <mat-form-field appearance="outline" class="filter-search" subscriptSizing="dynamic">
+        <mat-label>Search Customers</mat-label>
         <input matInput [(ngModel)]="search" (input)="applyFilter()"
-               placeholder="Search by name, phone or email">
-        <mat-icon matSuffix>search</mat-icon>
+               placeholder="Search by name, phone, email, or address">
+        <mat-icon matPrefix>search</mat-icon>
+        <button *ngIf="search" matSuffix mat-icon-button type="button" (click)="search = ''; applyFilter()">
+          <mat-icon>close</mat-icon>
+        </button>
       </mat-form-field>
-      <button mat-stroked-button class="reset-btn" (click)="resetFilters()">
-        <mat-icon>refresh</mat-icon> Reset
+
+      <div class="filter-pills">
+        <button type="button" class="pill-btn" [class.active]="dueFilter === 'all'" (click)="setDueFilter('all')">All</button>
+        <button type="button" class="pill-btn" [class.active]="dueFilter === 'due'" (click)="setDueFilter('due')">With Due</button>
+        <button type="button" class="pill-btn" [class.active]="dueFilter === 'clear'" (click)="setDueFilter('clear')">Clear</button>
+      </div>
+
+      <button mat-stroked-button class="reset-btn" (click)="load(true)">
+        <mat-icon [class.spin]="loading">refresh</mat-icon> Refresh
       </button>
     </div>
   </div>
 
-  <!-- ─── Loading ──────────────────────────────────────────── -->
+  <!-- Loading -->
   <div *ngIf="loading" class="loading-state">
     <mat-spinner diameter="40"></mat-spinner>
     <p>Loading customers...</p>
   </div>
 
-  <!-- ─── Table ────────────────────────────────────────────── -->
-  <div class="table-wrap" *ngIf="!loading && filtered.length > 0">
-    <table mat-table [dataSource]="filtered" class="modern-table">
+  <!-- Table -->
+  <div class="table-card" *ngIf="!loading && filtered.length > 0">
+    <div class="table-toolbar">
+      <span>Showing <strong>{{ filtered.length }}</strong> of <strong>{{ totalCustomers }}</strong> customers</span>
+    </div>
 
-      <!-- Name -->
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef>Customer</th>
-        <td mat-cell *matCellDef="let c">
-          <span class="customer-name">{{ c.customerName }}</span>
-          <span class="customer-address" *ngIf="c.address">{{ c.address }}</span>
-        </td>
-      </ng-container>
+    <div class="table-wrap">
+      <table mat-table [dataSource]="dataSource" matSort class="modern-table">
 
-      <!-- Phone -->
-      <ng-container matColumnDef="phone">
-        <th mat-header-cell *matHeaderCellDef>Contact</th>
-        <td mat-cell *matCellDef="let c">
-          <span class="contact-phone" *ngIf="c.phone">📞 {{ c.phone }}</span>
-          <span class="contact-email" *ngIf="c.email">✉️ {{ c.email }}</span>
-          <span class="no-contact" *ngIf="!c.phone && !c.email">—</span>
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="customerName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Customer</th>
+          <td mat-cell *matCellDef="let c">
+            <div class="entity-cell">
+              <div class="entity-avatar emerald">{{ getInitials(c.customerName) }}</div>
+              <div class="entity-main">
+                <span class="entity-title">{{ c.customerName }}</span>
+                <span class="entity-sub" *ngIf="c.address">{{ c.address }}</span>
+              </div>
+            </div>
+          </td>
+        </ng-container>
 
-      <!-- Due -->
-      <ng-container matColumnDef="due">
-        <th mat-header-cell *matHeaderCellDef>Due</th>
-        <td mat-cell *matCellDef="let c">
-          <span class="due-amount" [class.has-due]="c.currentDue > 0">
-            ৳{{ c.currentDue || 0 | number:'1.0-0' }}
-          </span>
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="contact">
+          <th mat-header-cell *matHeaderCellDef>Contact</th>
+          <td mat-cell *matCellDef="let c">
+            <div class="contact-stack">
+              <span class="contact-line" *ngIf="c.phone">
+                <mat-icon>call</mat-icon> {{ c.phone }}
+              </span>
+              <span class="contact-line" *ngIf="c.email">
+                <mat-icon>mail_outline</mat-icon> {{ c.email }}
+              </span>
+              <span class="entity-sub" *ngIf="!c.phone && !c.email">No contact details</span>
+            </div>
+          </td>
+        </ng-container>
 
-      <!-- Actions -->
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef>Actions</th>
-        <td mat-cell *matCellDef="let c">
-          <button mat-icon-button class="btn-edit" (click)="openEdit(c)" matTooltip="Edit Customer">
-            <mat-icon>edit</mat-icon>
-          </button>
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="currentDue">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Due Balance</th>
+          <td mat-cell *matCellDef="let c">
+            <span class="badge-pill" [class.badge-due]="c.currentDue > 0" [class.badge-clear]="!c.currentDue || c.currentDue <= 0">
+              {{ c.currentDue > 0 ? ('৳' + (c.currentDue | number:'1.0-0')) : 'Clear (৳0)' }}
+            </span>
+          </td>
+        </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-      <tr mat-row *matRowDef="let r; columns: displayedColumns" class="table-row"
-          [class.has-due-row]="r.currentDue > 0"></tr>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let c">
+            <div class="actions-cell">
+              <button mat-icon-button class="btn-edit" (click)="openEdit(c)" matTooltip="Edit Customer">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button class="btn-delete" (click)="delete(c)" matTooltip="Delete Customer">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+          </td>
+        </ng-container>
 
-    </table>
+        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let r; columns: displayedColumns" class="table-row"></tr>
+      </table>
+    </div>
+
+    <mat-paginator [pageSizeOptions]="[5, 10, 25, 50]" [pageSize]="10" showFirstLastButtons></mat-paginator>
   </div>
 
-  <!-- ─── Empty State ──────────────────────────────────────── -->
+  <!-- Empty State -->
   <div class="empty-state" *ngIf="!loading && filtered.length === 0">
     <div class="empty-icon">
-      <mat-icon>people</mat-icon>
+      <mat-icon>groups</mat-icon>
     </div>
-    <p>No customers found</p>
-    <span *ngIf="customers.length > 0">Try adjusting your search</span>
-    <span *ngIf="customers.length === 0">Start adding customers to your system</span>
-    <button mat-raised-button class="btn-primary" (click)="openNew()" *ngIf="customers.length === 0">
+    <h3>No customers found</h3>
+    <p *ngIf="customers.length > 0">Try adjusting your search or filter pills</p>
+    <p *ngIf="customers.length === 0">Start adding customers to your POS directory</p>
+    <button mat-stroked-button (click)="resetFilters()" *ngIf="customers.length > 0">
+      <mat-icon>filter_alt_off</mat-icon> Clear Filters
+    </button>
+    <button mat-raised-button class="btn-primary emerald" (click)="openNew()" *ngIf="customers.length === 0">
       <mat-icon>add</mat-icon> Add First Customer
     </button>
   </div>
 
-  <!-- ─── Form Overlay ──────────────────────────────────────── -->
+  <!-- Form Modal -->
   <div class="form-overlay" *ngIf="showForm">
     <div class="form-card">
       <div class="form-header">
-        <span class="form-title">{{ editId ? '✏️ Edit Customer' : '➕ New Customer' }}</span>
-        <button mat-icon-button class="btn-close-form" (click)="cancel()">
+        <div class="form-header-left">
+          <div class="form-header-badge">
+            <mat-icon>{{ editId ? 'edit' : 'person_add' }}</mat-icon>
+          </div>
+          <span class="form-title">{{ editId ? 'Edit Customer' : 'New Customer' }}</span>
+        </div>
+        <button mat-icon-button (click)="cancel()" type="button">
           <mat-icon>close</mat-icon>
         </button>
       </div>
 
       <mat-divider></mat-divider>
 
-      <form [formGroup]="form">
-        <!-- Customer Name -->
-        <mat-form-field appearance="outline" class="full-width">
+      <form [formGroup]="form" class="form-body">
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>Customer Name *</mat-label>
-          <input matInput formControlName="customerName" placeholder="e.g. John Doe">
-          <mat-error *ngIf="form.get('customerName')?.hasError('required')">Required</mat-error>
+          <input matInput formControlName="customerName" placeholder="e.g. Rahim Ahmed">
+          <mat-error *ngIf="form.get('customerName')?.hasError('required')">Customer name is required</mat-error>
         </mat-form-field>
 
-        <!-- Phone + Email -->
         <div class="form-row">
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Phone</mat-label>
-            <input matInput formControlName="phone" placeholder="+880 1234-567890">
+            <input matInput formControlName="phone" placeholder="+880 1700-000000">
             <mat-icon matPrefix>phone</mat-icon>
           </mat-form-field>
 
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Email</mat-label>
             <input matInput formControlName="email" type="email" placeholder="customer@email.com">
             <mat-icon matPrefix>email</mat-icon>
+            <mat-error *ngIf="form.get('email')?.hasError('email')">Enter a valid email</mat-error>
           </mat-form-field>
         </div>
 
-        <!-- Address -->
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>Address</mat-label>
-          <input matInput formControlName="address" placeholder="House #123, Road #45, Dhaka">
+          <input matInput formControlName="address" placeholder="Street, Area, City">
           <mat-icon matPrefix>location_on</mat-icon>
         </mat-form-field>
       </form>
 
       <div class="form-actions">
-        <button mat-stroked-button class="btn-cancel" (click)="cancel()" [disabled]="saving">
-          Cancel
-        </button>
-        <button mat-raised-button class="btn-save" (click)="save()" [disabled]="saving || form.invalid">
-          <mat-spinner *ngIf="saving" diameter="18" class="btn-spinner"></mat-spinner>
+        <button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving">Cancel</button>
+        <button mat-raised-button class="btn-save" type="button" (click)="save()" [disabled]="saving || form.invalid">
+          <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
           <mat-icon *ngIf="!saving">save</mat-icon>
-          {{ saving ? 'Saving...' : 'Save Customer' }}
+          {{ saving ? 'Saving...' : (editId ? 'Update Customer' : 'Save Customer') }}
         </button>
       </div>
     </div>

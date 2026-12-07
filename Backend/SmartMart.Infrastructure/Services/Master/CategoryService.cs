@@ -87,6 +87,13 @@ namespace SmartMart.Infrastructure.Services.Master
             if (category == null)
                 return ApiResponse<CategoryDto>.Fail("Category not found.");
 
+            if (dto.ParentCategoryId == id)
+                return ApiResponse<CategoryDto>.Fail("A category cannot be its own parent.");
+
+            var exists = await _db.Categories.AnyAsync(x => x.CategoryName == dto.CategoryName && x.CategoryId != id);
+            if (exists)
+                return ApiResponse<CategoryDto>.Fail("A category with this name already exists.");
+
             category.CategoryName = dto.CategoryName;
             category.ParentCategoryId = dto.ParentCategoryId;
             category.Description = dto.Description;

@@ -184,6 +184,11 @@ export const LAYOUT_ROUTES: Routes = [
             loadComponent: () =>
               import('../master/customer/customer.component').then(m => m.CustomerComponent)
           },
+          {
+            path: 'units',
+            loadComponent: () =>
+              import('../master/unit/unit.component').then(m => m.UnitComponent)
+          }
          
         ]
       },

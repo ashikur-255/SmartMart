@@ -1,11 +1,13 @@
-// brand.component.ts
-import { Component, OnInit } from '@angular/core';
+// src/app/components/master/brand/brand.component.ts
+import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule } from '@angular/material/table';
+import { MatTableModule, MatTableDataSource } from '@angular/material/table';
+import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
+import { MatSortModule, MatSort } from '@angular/material/sort';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -13,8 +15,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
 import { MasterService } from '../../../core/services/master.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { Brand } from '../../../models/master.model';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { ExportService } from '../../../core/services/export.service';
+import { Brand } from '../../../models/master.model';
 
 @Component({
   selector: 'app-brand',
@@ -27,6 +30,8 @@ import { ExportService } from '../../../core/services/export.service';
     MatButtonModule,
     MatIconModule,
     MatTableModule,
+    MatPaginatorModule,
+    MatSortModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
@@ -34,12 +39,12 @@ import { ExportService } from '../../../core/services/export.service';
     MatDividerModule
   ],
   templateUrl: './brand.component.html',
-  styleUrls: ['./brand.component.css']
+  styleUrls: ['../master-shared.css', './brand.component.css']
 })
 export class BrandComponent implements OnInit {
-
   brands: Brand[] = [];
   filtered: Brand[] = [];
+  dataSource = new MatTableDataSource<Brand>([]);
   loading = true;
   saving = false;
   editId: number | null = null;
@@ -47,11 +52,19 @@ export class BrandComponent implements OnInit {
   search = '';
 
   form: FormGroup;
-  displayedColumns = ['name', 'description', 'actions'];
+  displayedColumns = ['brandName', 'description', 'actions'];
+
+  @ViewChild(MatPaginator) set paginator(p: MatPaginator) {
+    if (p) this.dataSource.paginator = p;
+  }
+  @ViewChild(MatSort) set sort(s: MatSort) {
+    if (s) this.dataSource.sort = s;
+  }
 
   constructor(
     private masterSvc: MasterService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     private fb: FormBuilder,
     private exportService: ExportService
   ) {
@@ -65,23 +78,24 @@ export class BrandComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
+  load(showToast = false): void {
     this.loading = true;
     this.masterSvc.getBrands().subscribe({
       next: r => {
         this.loading = false;
         if (r.success) {
-          this.brands = r.data;
+          this.brands = r.data || [];
           this.applyFilter();
-          this.toast.success(`Loaded ${this.brands.length} brands.`);
+          if (showToast) this.toast.info('Brand list refreshed.');
         } else {
           this.brands = [];
+          this.applyFilter();
           this.toast.error(r.message || 'Failed to load brands.');
         }
       },
-      error: () => {
+      error: err => {
         this.loading = false;
-        this.toast.error('Failed to load brands.');
+        this.toast.error(err?.error?.message || err?.message || 'Failed to load brands.');
       }
     });
   }
@@ -89,13 +103,15 @@ export class BrandComponent implements OnInit {
   applyFilter(): void {
     let result = [...this.brands];
     if (this.search.trim()) {
-      const kw = this.search.toLowerCase();
+      const kw = this.search.trim().toLowerCase();
       result = result.filter(b =>
         b.brandName.toLowerCase().includes(kw) ||
         (b.description?.toLowerCase().includes(kw) ?? false)
       );
     }
     this.filtered = result;
+    this.dataSource.data = result;
+    if (this.dataSource.paginator) this.dataSource.paginator.firstPage();
   }
 
   resetFilters(): void {
@@ -103,18 +119,21 @@ export class BrandComponent implements OnInit {
     this.applyFilter();
   }
 
-  // ─── Summary Stats ──────────────────────────────────────────
   get totalBrands(): number {
     return this.brands.length;
   }
 
-  // ─── Form Actions ────────────────────────────────────────────
+  get brandsWithDescription(): number {
+    return this.brands.filter(b => !!b.description?.trim()).length;
+  }
+
+  getInitials(name: string): string {
+    return (name || 'B').trim().slice(0, 2).toUpperCase();
+  }
+
   openNew(): void {
     this.editId = null;
-    this.form.reset({ 
-      brandName: '',
-      description: '' 
-    });
+    this.form.reset({ brandName: '', description: '' });
     this.showForm = true;
   }
 
@@ -130,14 +149,14 @@ export class BrandComponent implements OnInit {
   save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.toast.warning('Please fill all required fields.');
+      this.toast.warning('Please enter a brand name.');
       return;
     }
-    this.saving = true;
 
+    this.saving = true;
     const payload = {
-      brandName: this.form.value.brandName,
-      description: this.form.value.description || ''
+      brandName: this.form.value.brandName.trim(),
+      description: this.form.value.description?.trim() || ''
     };
 
     const obs = this.editId
@@ -148,16 +167,42 @@ export class BrandComponent implements OnInit {
       next: r => {
         this.saving = false;
         if (r.success) {
-          this.toast.success(this.editId ? 'Brand updated successfully.' : 'Brand added successfully.');
+          this.toast.success(this.editId ? 'Brand updated successfully.' : 'Brand created successfully.');
           this.showForm = false;
           this.load();
         } else {
           this.toast.error(r.message || 'Operation failed.');
         }
       },
-      error: () => {
+      error: err => {
         this.saving = false;
-        this.toast.error('Something went wrong.');
+        this.toast.error(err?.error?.message || err?.message || 'Failed to save brand.');
+      }
+    });
+  }
+
+  async delete(b: Brand): Promise<void> {
+    const confirmed = await this.confirmService.ask({
+      title: `Delete "${b.brandName}"?`,
+      message: 'This brand will be permanently removed if no products are linked to it.',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
+
+    this.masterSvc.deleteBrand(b.brandId).subscribe({
+      next: r => {
+        if (r.success) {
+          this.toast.success('Brand deleted successfully.');
+          this.load();
+        } else {
+          this.toast.error(r.message || 'Failed to delete brand.');
+        }
+      },
+      error: err => {
+        this.toast.error(err?.error?.message || err?.message || 'Failed to delete brand.');
       }
     });
   }
@@ -166,7 +211,6 @@ export class BrandComponent implements OnInit {
     this.showForm = false;
   }
 
-  // ─── Export Methods ──────────────────────────────────────────
   async exportPDF(): Promise<void> {
     const data = this.filtered.length > 0 ? this.filtered : this.brands;
     if (data.length === 0) {
@@ -191,9 +235,5 @@ export class BrandComponent implements OnInit {
       { key: 'description', label: 'Description' }
     ];
     await this.exportService.exportToExcel(data, columns, 'BrandList');
-  }
-
-  trackByBrand(index: number, item: Brand): number {
-    return item.brandId || index;
   }
 }

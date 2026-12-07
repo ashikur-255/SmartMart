@@ -1,18 +1,20 @@
 <div class="page-wrapper">
 
-  <!-- ─── Header ──────────────────────────────────────────── -->
+  <!-- Hero Header -->
   <div class="page-header">
     <div class="header-left">
       <div class="header-icon">
         <mat-icon>category</mat-icon>
       </div>
       <div>
-        <h2>Category List</h2>
-        <p class="header-subtitle">Manage your product categories</p>
+        <div class="title-row">
+          <h2>Categories</h2>
+          <span class="count-badge">{{ totalCategories }} {{ totalCategories === 1 ? 'Category' : 'Categories' }}</span>
+        </div>
+        <p class="header-subtitle">Organize products into parent categories and sub-categories</p>
       </div>
     </div>
     <div class="header-right">
-      <span class="count-badge">{{ totalCategories }} Categories</span>
       <button mat-stroked-button class="btn-pdf" (click)="exportPDF()" matTooltip="Export as PDF">
         <mat-icon>picture_as_pdf</mat-icon> PDF
       </button>
@@ -25,10 +27,10 @@
     </div>
   </div>
 
-  <!-- ─── Stats Grid ──────────────────────────────────────── -->
+  <!-- Stats Grid -->
   <div class="stats-grid">
     <div class="stat-card">
-      <div class="stat-icon total">
+      <div class="stat-icon">
         <mat-icon>category</mat-icon>
       </div>
       <div class="stat-info">
@@ -36,26 +38,29 @@
         <span class="stat-value">{{ totalCategories }}</span>
       </div>
     </div>
-    <div class="stat-card">
-      <div class="stat-icon root">
+
+    <div class="stat-card accent-purple">
+      <div class="stat-icon purple">
         <mat-icon>folder</mat-icon>
       </div>
       <div class="stat-info">
         <span class="stat-label">Root Categories</span>
-        <span class="stat-value">{{ rootCategories.length }}</span>
+        <span class="stat-value">{{ categories.length - subCategories.length }}</span>
       </div>
     </div>
-    <div class="stat-card">
-      <div class="stat-icon sub">
-        <mat-icon>folder_open</mat-icon>
+
+    <div class="stat-card accent-cyan">
+      <div class="stat-icon cyan">
+        <mat-icon>account_tree</mat-icon>
       </div>
       <div class="stat-info">
         <span class="stat-label">Sub Categories</span>
         <span class="stat-value">{{ subCategories.length }}</span>
       </div>
     </div>
-    <div class="stat-card">
-      <div class="stat-icon active">
+
+    <div class="stat-card accent-emerald">
+      <div class="stat-icon emerald">
         <mat-icon>check_circle</mat-icon>
       </div>
       <div class="stat-info">
@@ -65,130 +70,161 @@
     </div>
   </div>
 
-  <!-- ─── Filter Bar ───────────────────────────────────────── -->
+  <!-- Filter Bar -->
   <div class="filter-bar">
     <div class="filter-row">
-      <mat-form-field appearance="outline" class="filter-search">
-        <mat-label>🔍 Search</mat-label>
+      <mat-form-field appearance="outline" class="filter-search" subscriptSizing="dynamic">
+        <mat-label>Search Categories</mat-label>
         <input matInput [(ngModel)]="search" (input)="applyFilter()"
-               placeholder="Search by name, parent or description">
-        <mat-icon matSuffix>search</mat-icon>
+               placeholder="Search by name, parent, or description">
+        <mat-icon matPrefix>search</mat-icon>
+        <button *ngIf="search" matSuffix mat-icon-button type="button" (click)="search = ''; applyFilter()">
+          <mat-icon>close</mat-icon>
+        </button>
       </mat-form-field>
-      <button mat-stroked-button class="reset-btn" (click)="resetFilters()">
-        <mat-icon>refresh</mat-icon> Reset
+
+      <div class="filter-pills">
+        <button type="button" class="pill-btn" [class.active]="filterMode === 'all'" (click)="setFilterMode('all')">All</button>
+        <button type="button" class="pill-btn" [class.active]="filterMode === 'root'" (click)="setFilterMode('root')">Root</button>
+        <button type="button" class="pill-btn" [class.active]="filterMode === 'sub'" (click)="setFilterMode('sub')">Sub</button>
+        <button type="button" class="pill-btn" [class.active]="filterMode === 'active'" (click)="setFilterMode('active')">Active</button>
+        <button type="button" class="pill-btn" [class.active]="filterMode === 'inactive'" (click)="setFilterMode('inactive')">Inactive</button>
+      </div>
+
+      <button mat-stroked-button class="reset-btn" (click)="load(true)">
+        <mat-icon [class.spin]="loading">refresh</mat-icon> Refresh
       </button>
     </div>
   </div>
 
-  <!-- ─── Loading ──────────────────────────────────────────── -->
+  <!-- Loading -->
   <div *ngIf="loading" class="loading-state">
     <mat-spinner diameter="40"></mat-spinner>
     <p>Loading categories...</p>
   </div>
 
-  <!-- ─── Table ────────────────────────────────────────────── -->
-  <div class="table-wrap" *ngIf="!loading && filtered.length > 0">
-    <table mat-table [dataSource]="filtered" class="modern-table">
+  <!-- Table -->
+  <div class="table-card" *ngIf="!loading && filtered.length > 0">
+    <div class="table-toolbar">
+      <span>Showing <strong>{{ filtered.length }}</strong> of <strong>{{ totalCategories }}</strong> categories</span>
+    </div>
 
-      <!-- Name -->
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef>Category Name</th>
-        <td mat-cell *matCellDef="let c">
-          <span class="category-name">
-            <mat-icon class="category-icon" [class.sub]="c.parentCategoryId">folder</mat-icon>
-            {{ c.categoryName }}
-          </span>
-          <span class="category-desc" *ngIf="c.description">{{ c.description }}</span>
-        </td>
-      </ng-container>
+    <div class="table-wrap">
+      <table mat-table [dataSource]="dataSource" matSort class="modern-table">
 
-      <!-- Parent -->
-      <ng-container matColumnDef="parent">
-        <th mat-header-cell *matHeaderCellDef>Parent</th>
-        <td mat-cell *matCellDef="let c">
-          <span *ngIf="c.parentCategoryName" class="parent-chip">
-            {{ c.parentCategoryName }}
-          </span>
-          <span *ngIf="!c.parentCategoryName" class="root-chip">Root</span>
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="categoryName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Category</th>
+          <td mat-cell *matCellDef="let c">
+            <div class="entity-cell">
+              <div class="entity-avatar" [class.purple]="c.parentCategoryId">
+                <mat-icon>{{ c.parentCategoryId ? 'subdirectory_arrow_right' : 'folder' }}</mat-icon>
+              </div>
+              <div class="entity-main">
+                <span class="entity-title">{{ c.categoryName }}</span>
+                <span class="entity-sub" *ngIf="c.description">{{ c.description }}</span>
+              </div>
+            </div>
+          </td>
+        </ng-container>
 
-      <!-- Status -->
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>Status</th>
-        <td mat-cell *matCellDef="let c">
-          <span class="status-badge" [class.active]="c.isActive" [class.inactive]="!c.isActive">
-            {{ c.isActive ? 'Active' : 'Inactive' }}
-          </span>
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="parentCategoryName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Hierarchy</th>
+          <td mat-cell *matCellDef="let c">
+            <span *ngIf="c.parentCategoryName" class="badge-pill badge-sub">{{ c.parentCategoryName }}</span>
+            <span *ngIf="!c.parentCategoryName" class="badge-pill badge-root">Root Category</span>
+          </td>
+        </ng-container>
 
-      <!-- Actions -->
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef>Actions</th>
-        <td mat-cell *matCellDef="let c">
-          <button mat-icon-button class="btn-edit" (click)="openEdit(c)" matTooltip="Edit Category">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button class="btn-delete" (click)="delete(c)" matTooltip="Delete Category">
-            <mat-icon>delete</mat-icon>
-          </button>
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="isActive">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+          <td mat-cell *matCellDef="let c">
+            <button
+              type="button"
+              class="badge-pill"
+              style="border: none; cursor: pointer;"
+              [class.badge-active]="c.isActive"
+              [class.badge-inactive]="!c.isActive"
+              (click)="toggleCategoryStatus(c)"
+              matTooltip="Click to toggle Active / Inactive">
+              {{ c.isActive ? 'Active' : 'Inactive' }}
+            </button>
+          </td>
+        </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-      <tr mat-row *matRowDef="let r; columns: displayedColumns" class="table-row"></tr>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let c">
+            <div class="actions-cell">
+              <button mat-icon-button class="btn-edit" (click)="openEdit(c)" matTooltip="Edit Category">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button class="btn-delete" (click)="delete(c)" matTooltip="Delete Category">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+          </td>
+        </ng-container>
 
-    </table>
+        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let r; columns: displayedColumns" class="table-row"></tr>
+      </table>
+    </div>
+
+    <mat-paginator [pageSizeOptions]="[5, 10, 25, 50]" [pageSize]="10" showFirstLastButtons></mat-paginator>
   </div>
 
-  <!-- ─── Empty State ──────────────────────────────────────── -->
+  <!-- Empty State -->
   <div class="empty-state" *ngIf="!loading && filtered.length === 0">
     <div class="empty-icon">
       <mat-icon>category</mat-icon>
     </div>
-    <p>No categories found</p>
-    <span *ngIf="categories.length > 0">Try adjusting your search</span>
-    <span *ngIf="categories.length === 0">Start adding categories to organize your products</span>
+    <h3>No categories found</h3>
+    <p *ngIf="categories.length > 0">Try adjusting your search or filter pills</p>
+    <p *ngIf="categories.length === 0">Start adding categories to organize your products</p>
+    <button mat-stroked-button (click)="resetFilters()" *ngIf="categories.length > 0">
+      <mat-icon>filter_alt_off</mat-icon> Clear Filters
+    </button>
     <button mat-raised-button class="btn-primary" (click)="openNew()" *ngIf="categories.length === 0">
       <mat-icon>add</mat-icon> Add First Category
     </button>
   </div>
 
-  <!-- ─── Form Overlay ──────────────────────────────────────── -->
+  <!-- Form Modal -->
   <div class="form-overlay" *ngIf="showForm">
     <div class="form-card">
       <div class="form-header">
-        <span class="form-title">{{ editId ? '✏️ Edit Category' : '➕ New Category' }}</span>
-        <button mat-icon-button class="btn-close-form" (click)="cancel()">
+        <div class="form-header-left">
+          <div class="form-header-badge">
+            <mat-icon>{{ editId ? 'edit' : 'create_new_folder' }}</mat-icon>
+          </div>
+          <span class="form-title">{{ editId ? 'Edit Category' : 'New Category' }}</span>
+        </div>
+        <button mat-icon-button (click)="cancel()" type="button">
           <mat-icon>close</mat-icon>
         </button>
       </div>
 
       <mat-divider></mat-divider>
 
-      <form [formGroup]="form">
-        <!-- Category Name -->
-        <mat-form-field appearance="outline" class="full-width">
+      <form [formGroup]="form" class="form-body">
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>Category Name *</mat-label>
-          <input matInput formControlName="categoryName" placeholder="e.g. Electronics">
-          <mat-error *ngIf="form.get('categoryName')?.hasError('required')">Required</mat-error>
+          <input matInput formControlName="categoryName" placeholder="e.g. Electronics, Beverages">
+          <mat-error *ngIf="form.get('categoryName')?.hasError('required')">Category name is required</mat-error>
         </mat-form-field>
 
-        <!-- Parent Category + Status -->
         <div class="form-row">
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Parent Category</mat-label>
             <mat-select formControlName="parentCategoryId">
-              <mat-option [value]="null">— Root —</mat-option>
+              <mat-option [value]="null">Root (Top Level)</mat-option>
               <mat-option *ngFor="let c of rootCategories" [value]="c.categoryId">
                 {{ c.categoryName }}
               </mat-option>
             </mat-select>
-            <mat-hint>Leave empty for root category</mat-hint>
           </mat-form-field>
 
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Status</mat-label>
             <mat-select formControlName="isActive">
               <mat-option [value]="true">Active</mat-option>
@@ -197,21 +233,18 @@
           </mat-form-field>
         </div>
 
-        <!-- Description -->
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>Description</mat-label>
-          <input matInput formControlName="description" placeholder="Brief description of the category">
+          <textarea matInput formControlName="description" rows="2" placeholder="Brief description of the category (optional)"></textarea>
         </mat-form-field>
       </form>
 
       <div class="form-actions">
-        <button mat-stroked-button class="btn-cancel" (click)="cancel()" [disabled]="saving">
-          Cancel
-        </button>
-        <button mat-raised-button class="btn-save" (click)="save()" [disabled]="saving || form.invalid">
-          <mat-spinner *ngIf="saving" diameter="18" class="btn-spinner"></mat-spinner>
+        <button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving">Cancel</button>
+        <button mat-raised-button class="btn-save" type="button" (click)="save()" [disabled]="saving || form.invalid">
+          <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
           <mat-icon *ngIf="!saving">save</mat-icon>
-          {{ saving ? 'Saving...' : 'Save Category' }}
+          {{ saving ? 'Saving...' : (editId ? 'Update Category' : 'Save Category') }}
         </button>
       </div>
     </div>

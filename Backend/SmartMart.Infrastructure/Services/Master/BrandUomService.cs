@@ -50,6 +50,9 @@ public class BrandService : IBrandService
             var brand = await _db.Brands.FindAsync(id);
             if (brand == null) return ApiResponse<BrandDto>.Fail("Brand not found.");
 
+            var exists = await _db.Brands.AnyAsync(b => b.BrandName == dto.BrandName && b.BrandId != id);
+            if (exists) return ApiResponse<BrandDto>.Fail("A brand with this name already exists.");
+
             brand.BrandName = dto.BrandName;
             brand.Description = dto.Description;
             await _db.SaveChangesAsync();
@@ -113,6 +116,9 @@ public class BrandService : IBrandService
         {
             var uom = await _db.UOMs.FindAsync(id);
             if (uom == null) return ApiResponse<UOMDto>.Fail("Unit not found.");
+
+            var exists = await _db.UOMs.AnyAsync(u => u.UOMName == dto.UOMName && u.UOMId != id);
+            if (exists) return ApiResponse<UOMDto>.Fail("A unit with this name already exists.");
 
             uom.UOMName = dto.UOMName;
             uom.ShortName = dto.ShortName;
