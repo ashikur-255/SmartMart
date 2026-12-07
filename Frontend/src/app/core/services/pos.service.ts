@@ -18,6 +18,14 @@ export class PosService {
   // ═══════════════════════════════════════════════════════════
 
   /**
+   * Get all products for POS quick-pick catalog
+   * GET /api/product
+   */
+  getAllProducts(): Observable<ApiResponse<ProductSearch[]>> {
+    return this.api.get<ApiResponse<ProductSearch[]>>('product');
+  }
+
+  /**
    * Get product by barcode (for scanning)
    * GET /api/product/barcode/{barcode}
    */

@@ -1,471 +1,499 @@
-<div class="pos-wrapper">
+<div class="pos-page">
 
   <!-- ══════════════════════════════════════════════
-       LEFT SIDE — Product Search + Cart
+       FULL-WIDTH HERO HEADER
   ══════════════════════════════════════════════ -->
-  <div class="pos-left">
-
-    <!-- ─── HEADER ──────────────────────────────────── -->
-    <div class="pos-header">
+  <div class="pos-hero-header">
+    <div class="hero-left">
       <div class="header-icon-wrapper">
         <mat-icon>point_of_sale</mat-icon>
       </div>
       <div>
-        <h1>Point of Sale</h1>
-        <p class="header-subtitle">Quick billing & inventory management</p>
+        <div class="hero-title-row">
+          <h1>New Sale &amp; POS Billing</h1>
+          <span class="hero-pill" [class.has-items]="totalItems > 0">
+            {{ totalItems }} {{ totalItems === 1 ? 'item' : 'items' }} in cart
+          </span>
+        </div>
+        <p class="header-subtitle">Scan barcodes, pick products from catalog, and complete customer checkout</p>
       </div>
     </div>
 
-    <!-- ─── PRODUCT SEARCH ──────────────────────────── -->
-    <div class="section-search">
-      <div class="section-header">
-        <span class="section-title"><mat-icon class="sec-icon">search</mat-icon> Product Search</span>
-        <span class="section-badge">Scan or type to add</span>
+    <div class="hero-actions">
+      <button mat-stroked-button class="hero-btn-outline" routerLink="/sales">
+        <mat-icon>receipt_long</mat-icon>
+        Sales List
+      </button>
+      <button mat-stroked-button class="hero-btn-outline" routerLink="/sale-returns">
+        <mat-icon>assignment_return</mat-icon>
+        Sale Returns
+      </button>
+      <button *ngIf="cart.length > 0" mat-stroked-button class="hero-btn-danger" (click)="clearCart()">
+        <mat-icon>delete_sweep</mat-icon>
+        Clear Cart
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       TWO-COLUMN POS WORKSPACE
+  ══════════════════════════════════════════════ -->
+  <div class="pos-wrapper">
+
+    <!-- ─── LEFT COLUMN: Product Catalog + Cart ───── -->
+    <div class="pos-left">
+
+      <!-- ─── PRODUCT SEARCH & CATALOG ──────────────── -->
+      <div class="section-search">
+        <div class="section-header">
+          <span class="section-title"><mat-icon class="sec-icon">inventory_2</mat-icon> Product Catalog &amp; Search</span>
+          <span class="section-badge">{{ catalogProducts.length }} available</span>
+        </div>
+
+        <!-- Category Pills -->
+        <div class="category-pills" *ngIf="categories.length > 0">
+          <button type="button"
+                  class="cat-pill"
+                  [class.active]="selectedCategoryId === null"
+                  (click)="selectCategory(null)">
+            All Categories
+          </button>
+          <button type="button"
+                  class="cat-pill"
+                  *ngFor="let cat of categories; trackBy: trackByCategory"
+                  [class.active]="selectedCategoryId === cat.categoryId"
+                  (click)="selectCategory(cat.categoryId)">
+            {{ cat.categoryName }}
+          </button>
+        </div>
+
+        <!-- Search Grid -->
+        <div class="search-grid">
+          <!-- Barcode -->
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="barcode-field">
+            <mat-label>Barcode / SKU</mat-label>
+            <mat-icon matPrefix>qr_code_scanner</mat-icon>
+            <input matInput #barcodeInput
+                   [(ngModel)]="barcodeValue"
+                   (keyup.enter)="onBarcodeEnter()"
+                   placeholder="Scan or type barcode...">
+            <button mat-icon-button matSuffix
+                    *ngIf="barcodeValue"
+                    aria-label="Clear barcode"
+                    (click)="barcodeValue = ''; focusBarcode()">
+              <mat-icon>close</mat-icon>
+            </button>
+          </mat-form-field>
+
+          <!-- Search Input -->
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+            <mat-label>Search product by name</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput
+                   [(ngModel)]="searchKeyword"
+                   (input)="onSearch()"
+                   placeholder="Type product name, category, or code...">
+            <mat-spinner *ngIf="searching" matSuffix diameter="18"></mat-spinner>
+            <button mat-icon-button matSuffix
+                    *ngIf="searchKeyword && !searching"
+                    aria-label="Clear search"
+                    (click)="searchKeyword = ''; onSearch()">
+              <mat-icon>close</mat-icon>
+            </button>
+          </mat-form-field>
+
+          <!-- Category Dropdown -->
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="category-select-field">
+            <mat-label>Category</mat-label>
+            <mat-icon matPrefix>category</mat-icon>
+            <mat-select [(value)]="selectedCategoryId" (selectionChange)="onCategoryChange()">
+              <mat-option [value]="null">All Categories</mat-option>
+              <mat-option *ngFor="let cat of categories; trackBy: trackByCategory" [value]="cat.categoryId">
+                {{ cat.categoryName }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <!-- Quick Product Grid -->
+        <div *ngIf="loadingProducts" class="catalog-loading">
+          <mat-spinner diameter="28"></mat-spinner>
+          <span>Loading product catalog...</span>
+        </div>
+
+        <div class="catalog-grid" *ngIf="!loadingProducts && catalogProducts.length > 0">
+          <button type="button"
+                  class="catalog-card"
+                  *ngFor="let p of catalogProducts; trackBy: trackByProduct"
+                  [class.out-of-stock]="p.currentStockQty <= 0"
+                  [class.in-cart]="getCartQty(p.productId) > 0"
+                  (click)="addToCart(p)">
+            <div class="cc-top">
+              <span class="cc-category">{{ p.categoryName || 'General' }}</span>
+              <span class="cc-stock" [class.low]="p.currentStockQty > 0 && p.currentStockQty <= 5" [class.empty]="p.currentStockQty <= 0">
+                {{ p.currentStockQty > 0 ? ('Stock: ' + p.currentStockQty) : 'Out' }}
+              </span>
+            </div>
+            <div class="cc-name" [matTooltip]="p.productName">{{ p.productName }}</div>
+            <div class="cc-bottom">
+              <span class="cc-price">৳{{ p.sellingPrice | number:'1.0-0' }}</span>
+              <span class="cc-action" *ngIf="getCartQty(p.productId) === 0 && p.currentStockQty > 0">
+                <mat-icon>add_circle</mat-icon>
+              </span>
+              <span class="cc-qty-pill" *ngIf="getCartQty(p.productId) > 0">
+                ×{{ getCartQty(p.productId) }}
+              </span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Empty Catalog / Search Results -->
+        <div class="no-results" *ngIf="!loadingProducts && catalogProducts.length === 0">
+          <mat-icon>search_off</mat-icon>
+          <p>No matching products found</p>
+          <span>Try clearing your search or selecting All Categories</span>
+        </div>
       </div>
 
-      <!-- Category Filter Row -->
-      <div class="category-filter-row">
-        <mat-form-field appearance="outline" class="category-filter-field">
-          <mat-label>
-            <mat-icon>category</mat-icon> Filter by Category
-          </mat-label>
-          <mat-select [(value)]="selectedCategoryId" (selectionChange)="onCategoryChange()">
-            <mat-option [value]="null">
-              <mat-icon>apps</mat-icon> All Categories
-            </mat-option>
-            <mat-option *ngFor="let cat of categories; trackBy: trackByCategory" [value]="cat.categoryId">
-              <mat-icon>folder</mat-icon> {{ cat.categoryName }}
+      <!-- ─── SHOPPING CART ─────────────────────────── -->
+      <div class="section-cart">
+        <div class="section-header">
+          <div class="header-left-part">
+            <span class="section-title"><mat-icon class="sec-icon">shopping_cart</mat-icon> Shopping Cart</span>
+            <span class="section-badge" *ngIf="cart.length > 0">
+              {{ totalItems }} {{ totalItems === 1 ? 'item' : 'items' }}
+            </span>
+          </div>
+          <button mat-icon-button
+                  *ngIf="cart.length > 0"
+                  class="btn-clear"
+                  (click)="clearCart()"
+                  matTooltip="Clear all items">
+            <mat-icon>delete_sweep</mat-icon>
+          </button>
+        </div>
+
+        <!-- Cart Summary Bar -->
+        <div class="cart-summary-bar" *ngIf="cart.length > 0">
+          <div class="summary-item">
+            <span class="summary-label">Subtotal</span>
+            <span class="summary-value">৳{{ subTotal | number:'1.0-2' }}</span>
+          </div>
+          <div class="summary-divider"></div>
+          <div class="summary-item grand">
+            <span class="summary-label">Grand Total</span>
+            <span class="summary-value grand-value">৳{{ grandTotal | number:'1.0-2' }}</span>
+          </div>
+        </div>
+
+        <!-- Empty Cart -->
+        <div class="empty-cart" *ngIf="cart.length === 0">
+          <div class="empty-icon">
+            <mat-icon>shopping_cart</mat-icon>
+          </div>
+          <p>Your cart is empty</p>
+          <span>Click any product above or scan a barcode to add items</span>
+        </div>
+
+        <!-- Cart Items -->
+        <div class="cart-items" *ngIf="cart.length > 0">
+          <div class="cart-header-row">
+            <span class="col-serial">#</span>
+            <span class="col-name">Product</span>
+            <span class="col-qty">Qty</span>
+            <span class="col-price">Price</span>
+            <span class="col-discount">Disc.</span>
+            <span class="col-total">Total</span>
+            <span class="col-action"></span>
+          </div>
+
+          <div class="cart-item" *ngFor="let item of cart; let i = index; trackBy: trackByCartItem">
+            <span class="item-serial">{{ i + 1 }}</span>
+            <div class="item-info">
+              <div class="item-name">{{ item.productName }}</div>
+              <div class="item-meta">{{ item.uomShortName }} · Stock: {{ item.currentStockQty }}</div>
+            </div>
+            <div class="item-qty">
+              <button mat-icon-button class="qty-btn" (click)="decreaseQty(item)">
+                <mat-icon>remove</mat-icon>
+              </button>
+              <input class="qty-input"
+                     type="number"
+                     [value]="item.quantity"
+                     (change)="updateQty(item, $any($event.target).value)"
+                     min="1"
+                     [max]="item.currentStockQty">
+              <button mat-icon-button class="qty-btn" (click)="increaseQty(item)">
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
+            <div class="item-price">৳{{ item.unitPrice | number:'1.0-2' }}</div>
+            <div class="item-discount">
+              <input class="discount-input"
+                     type="number"
+                     [value]="item.discount"
+                     (change)="updateDiscount(item, $any($event.target).value)"
+                     placeholder="0">
+            </div>
+            <div class="item-total">৳{{ item.lineTotal | number:'1.0-2' }}</div>
+            <button mat-icon-button class="btn-remove" (click)="removeItem(item)">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ─── RIGHT COLUMN: Customer + Bill Summary + Payment ─ -->
+    <div class="pos-right">
+
+      <!-- ─── CUSTOMER ──────────────────────────────── -->
+      <div class="section-customer">
+        <div class="section-header">
+          <span class="section-title"><mat-icon class="sec-icon">person</mat-icon> Customer</span>
+          <button mat-button class="btn-add-customer" (click)="toggleNewCustomerForm()" matTooltip="Add new customer">
+            <mat-icon>person_add</mat-icon> New
+          </button>
+        </div>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
+          <mat-label>Select Customer</mat-label>
+          <mat-icon matPrefix>person_outline</mat-icon>
+          <mat-select
+            [(value)]="selectedCustomer"
+            (selectionChange)="selectCustomer($event.value)"
+            [disabled]="loadingCustomers">
+            <mat-option [value]="null">Walk-in Customer</mat-option>
+            <mat-option *ngFor="let c of customers; trackBy: trackByCustomer" [value]="c">
+              {{ c.customerName }}
+              <span *ngIf="c.currentDue > 0" class="due-badge">
+                (Due: ৳{{ c.currentDue | number:'1.0-0' }})
+              </span>
             </mat-option>
           </mat-select>
         </mat-form-field>
 
-        <!-- Active Category Badge -->
-        <div class="active-category" *ngIf="selectedCategoryId">
-          <span class="category-badge">
-            {{ getCategoryName(selectedCategoryId) }}
-            <button mat-icon-button (click)="clearCategoryFilter()" matTooltip="Clear category filter">
-              <mat-icon>close</mat-icon>
+        <div *ngIf="selectedCustomer" class="customer-info">
+          <span><mat-icon class="inline-icon">phone</mat-icon> {{ selectedCustomer.phone || 'No phone' }}</span>
+          <span *ngIf="selectedCustomer.currentDue > 0" class="badge-danger">
+            Due: ৳{{ selectedCustomer.currentDue | number:'1.0-0' }}
+          </span>
+        </div>
+
+        <!-- New Customer Form -->
+        <div *ngIf="showNewCustomerForm" class="new-customer-form">
+          <mat-divider></mat-divider>
+          <div class="form-title">
+            <mat-icon class="inline-icon">person_add</mat-icon>
+            Add New Customer
+          </div>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
+            <mat-label>Customer Name *</mat-label>
+            <input matInput [(ngModel)]="newCustomer.customerName" placeholder="e.g. John Doe">
+          </mat-form-field>
+
+          <div class="form-row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Phone</mat-label>
+              <mat-icon matPrefix>phone</mat-icon>
+              <input matInput [(ngModel)]="newCustomer.phone" placeholder="+880 1234-567890">
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Email</mat-label>
+              <mat-icon matPrefix>email</mat-icon>
+              <input matInput [(ngModel)]="newCustomer.email" type="email" placeholder="customer@email.com">
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
+            <mat-label>Address</mat-label>
+            <mat-icon matPrefix>location_on</mat-icon>
+            <input matInput [(ngModel)]="newCustomer.address" placeholder="House #123, Road #45, Dhaka">
+          </mat-form-field>
+
+          <div class="form-actions">
+            <button mat-stroked-button (click)="toggleNewCustomerForm()" [disabled]="savingCustomer">
+              Cancel
             </button>
-          </span>
+            <button mat-raised-button color="primary" (click)="saveNewCustomer()"
+                    [disabled]="savingCustomer || !newCustomer.customerName">
+              <mat-spinner *ngIf="savingCustomer" diameter="18" class="btn-spinner"></mat-spinner>
+              <mat-icon *ngIf="!savingCustomer">save</mat-icon>
+              {{ savingCustomer ? 'Saving...' : 'Save Customer' }}
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Search Grid -->
-      <div class="search-grid">
-        <!-- Barcode -->
-        <mat-form-field appearance="outline" class="barcode-field">
-          <mat-label>Barcode / SKU</mat-label>
-          <input matInput #barcodeInput
-                 [(ngModel)]="barcodeValue"
-                 (keyup.enter)="onBarcodeEnter()"
-                 placeholder="Scan or type barcode...">
-          <button mat-icon-button matSuffix
-                  *ngIf="barcodeValue"
-                  (click)="barcodeValue = ''; focusBarcode()">
-            <mat-icon>close</mat-icon>
-          </button>
-        </mat-form-field>
+      <mat-divider class="custom-divider"></mat-divider>
 
-        <!-- Search Input -->
-        <mat-form-field appearance="outline" class="search-field">
-          <mat-label>Search product by name</mat-label>
-          <input matInput
-                 [(ngModel)]="searchKeyword"
-                 (input)="onSearch()"
-                 placeholder="Type product name...">
-          <mat-spinner *ngIf="searching" matSuffix diameter="20"></mat-spinner>
-          <mat-icon *ngIf="!searching" matSuffix>search</mat-icon>
-        </mat-form-field>
-      </div>
-
-      <!-- Search Results -->
-      <div class="search-results" *ngIf="searchResults.length > 0">
-        <div class="search-result-header">
-          <span>{{ searchResults.length }} products found</span>
-          <span *ngIf="selectedCategoryId" class="filter-chip">
-            in {{ getCategoryName(selectedCategoryId) }}
-          </span>
+      <!-- ─── BILL SUMMARY ──────────────────────────── -->
+      <div class="section-summary">
+        <div class="section-header">
+          <span class="section-title"><mat-icon class="sec-icon">receipt_long</mat-icon> Bill Summary</span>
         </div>
-        <div *ngFor="let p of searchResults; trackBy: trackByProduct"
-             class="search-item"
-             (click)="selectFromSearch(p)">
-          <div class="si-info">
-            <div class="si-name">{{ p.productName }}</div>
-            <div class="si-sub">
-              <span class="si-category">{{ p.categoryName || 'Uncategorized' }}</span>
-              · {{ p.barcode }} · Stock: {{ p.currentStockQty }}
+
+        <div class="summary-grid">
+          <div class="summary-row">
+            <span>Subtotal</span>
+            <span>৳{{ subTotal | number:'1.0-2' }}</span>
+          </div>
+          <div class="summary-row" *ngIf="totalItemDiscount > 0">
+            <span>Item Discount</span>
+            <span class="text-discount">-৳{{ totalItemDiscount | number:'1.0-2' }}</span>
+          </div>
+          <div class="summary-row discount-row">
+            <span>Invoice Discount</span>
+            <div class="discount-input-wrapper">
+              <span class="currency-symbol">৳</span>
+              <input type="number"
+                     [(ngModel)]="globalDiscount"
+                     (change)="applyGlobalDiscount()"
+                     min="0"
+                     [max]="subTotal"
+                     class="discount-input-small">
+              <button mat-icon-button color="primary" (click)="applyGlobalDiscount()" aria-label="Apply discount">
+                <mat-icon>check_circle</mat-icon>
+              </button>
             </div>
           </div>
-          <div class="si-price">৳{{ p.sellingPrice | number:'1.0-0' }}</div>
-          <div class="si-add">
-            <mat-icon>add_circle</mat-icon>
+
+          <mat-divider class="custom-divider"></mat-divider>
+
+          <div class="summary-row grand-total">
+            <span class="grand-label">Grand Total</span>
+            <span class="grand-amount">৳{{ grandTotal | number:'1.0-2' }}</span>
           </div>
         </div>
       </div>
 
-      <!-- No Results -->
-      <div class="no-results" *ngIf="searchKeyword && searchResults.length === 0 && !searching">
-        <mat-icon>search_off</mat-icon>
-        <p>No products found</p>
-        <span>Try a different keyword or category</span>
-      </div>
-    </div>
+      <mat-divider class="custom-divider"></mat-divider>
 
-    <!-- ─── CART ──────────────────────────────────────── -->
-    <div class="section-cart">
-      <div class="section-header">
-        <div class="header-left-part">
-          <span class="section-title"><mat-icon class="sec-icon">shopping_cart</mat-icon> Shopping Cart</span>
-          <span class="section-badge" *ngIf="cart.length > 0">
-            {{ totalItems }} items
-          </span>
-        </div>
-        <button mat-icon-button
-                *ngIf="cart.length > 0"
-                class="btn-clear"
-                (click)="clearCart()"
-                matTooltip="Clear all items">
-          <mat-icon>delete_sweep</mat-icon>
-        </button>
-      </div>
-
-      <!-- Cart Summary Bar -->
-      <div class="cart-summary-bar" *ngIf="cart.length > 0">
-        <div class="summary-item">
-          <span class="summary-label">Subtotal</span>
-          <span class="summary-value">৳{{ subTotal | number:'1.0-2' }}</span>
-        </div>
-        <div class="summary-divider"></div>
-        <div class="summary-item grand">
-          <span class="summary-label">Grand Total</span>
-          <span class="summary-value grand-value">৳{{ grandTotal | number:'1.0-2' }}</span>
-        </div>
-      </div>
-
-      <!-- Empty Cart -->
-      <div class="empty-cart" *ngIf="cart.length === 0">
-        <div class="empty-icon">
-          <mat-icon>shopping_cart</mat-icon>
-        </div>
-        <p>Your cart is empty</p>
-        <span>Scan or search products to add</span>
-      </div>
-
-      <!-- Cart Items -->
-      <div class="cart-items" *ngIf="cart.length > 0">
-        <div class="cart-header-row">
-          <span class="col-serial">#</span>
-          <span class="col-name">Product</span>
-          <span class="col-qty">Qty</span>
-          <span class="col-price">Price</span>
-          <span class="col-discount">Disc.</span>
-          <span class="col-total">Total</span>
-          <span class="col-action"></span>
+      <!-- ─── PAYMENT ────────────────────────────────── -->
+      <div class="section-payment" *ngIf="cart.length > 0">
+        <div class="section-header">
+          <span class="section-title"><mat-icon class="sec-icon">credit_card</mat-icon> Payment</span>
+          <span class="section-badge">Due: ৳{{ grandTotal | number:'1.0-2' }}</span>
         </div>
 
-        <div class="cart-item" *ngFor="let item of cart; let i = index; trackBy: trackByCartItem">
-          <span class="item-serial">{{ i + 1 }}</span>
-          <div class="item-info">
-            <div class="item-name">{{ item.productName }}</div>
-            <div class="item-meta">{{ item.uomShortName }} · Stock: {{ item.currentStockQty }}</div>
-          </div>
-          <div class="item-qty">
-            <button mat-icon-button class="qty-btn" (click)="decreaseQty(item)">
-              <mat-icon>remove</mat-icon>
-            </button>
-            <input class="qty-input"
-                   type="number"
-                   [value]="item.quantity"
-                   (change)="updateQty(item, $any($event.target).value)"
-                   min="1"
-                   [max]="item.currentStockQty">
-            <button mat-icon-button class="qty-btn" (click)="increaseQty(item)">
-              <mat-icon>add</mat-icon>
-            </button>
-          </div>
-          <div class="item-price">৳{{ item.unitPrice | number:'1.0-2' }}</div>
-          <div class="item-discount">
-            <input class="discount-input"
-                   type="number"
-                   [value]="item.discount"
-                   (change)="updateDiscount(item, $any($event.target).value)"
-                   placeholder="0">
-          </div>
-          <div class="item-total">৳{{ item.lineTotal | number:'1.0-2' }}</div>
-          <button mat-icon-button class="btn-remove" (click)="removeItem(item)">
-            <mat-icon>close</mat-icon>
+        <div class="quick-pay-label">Quick method:</div>
+        <div class="quick-pay-btns">
+          <button *ngFor="let m of paymentMethods"
+                  mat-stroked-button
+                  [class.selected]="isMethodSelected(m.value)"
+                  (click)="selectPaymentMethod(m.value)">
+            <mat-icon class="pay-badge-icon">{{ m.icon }}</mat-icon> {{ m.label }}
           </button>
-        </div>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- ══════════════════════════════════════════════
-       RIGHT SIDE — Customer + Payment
-  ══════════════════════════════════════════════ -->
-  <div class="pos-right">
-
-    <!-- ─── HEADER ──────────────────────────────────── -->
-    <div class="right-header">
-      <div class="right-header-icon">
-        <mat-icon>receipt</mat-icon>
-      </div>
-      <div>
-        <h2>Checkout</h2>
-        <p class="right-subtitle">Complete the sale</p>
-      </div>
-    </div>
-
-    <!-- ─── CUSTOMER ────────────────────────────────── -->
-    <div class="section-customer">
-  <div class="section-header">
-    <span class="section-title"><mat-icon class="sec-icon">person</mat-icon> Customer</span>
-    <button mat-button class="btn-add-customer" (click)="toggleNewCustomerForm()" matTooltip="Add new customer">
-      <mat-icon>add</mat-icon> New
-    </button>
-  </div>
-
-  <!-- ✅ Customer Select -->
-  <mat-form-field appearance="outline" class="full-width">
-    <mat-label>Select Customer</mat-label>
-    <mat-select 
-      [(value)]="selectedCustomer" 
-      (selectionChange)="selectCustomer($event.value)"
-      [disabled]="loadingCustomers">
-      <mat-option [value]="null">Walk-in Customer</mat-option>
-      <mat-option *ngFor="let c of customers; trackBy: trackByCustomer" [value]="c">
-        {{ c.customerName }}
-        <span *ngIf="c.currentDue > 0" class="due-badge">
-          (Due: ৳{{ c.currentDue | number:'1.0-0' }})
-        </span>
-      </mat-option>
-    </mat-select>
-  </mat-form-field>
-
-  <!-- Selected Customer Info -->
-  <div *ngIf="selectedCustomer" class="customer-info">
-    <span><mat-icon class="inline-icon">phone</mat-icon> {{ selectedCustomer.phone || 'No phone' }}</span>
-    <span *ngIf="selectedCustomer.currentDue > 0" class="badge-danger">
-      Due: ৳{{ selectedCustomer.currentDue | number:'1.0-0' }}
-    </span>
-  </div>
-
-
-  <!-- ─── ✅ NEW CUSTOMER FORM ────────────────────────── -->
-  <div *ngIf="showNewCustomerForm" class="new-customer-form">
-    <mat-divider></mat-divider>
-    <div class="form-title">➕ Add New Customer</div>
-    
-    <mat-form-field appearance="outline" class="full-width">
-      <mat-label>Customer Name *</mat-label>
-      <input matInput [(ngModel)]="newCustomer.customerName" placeholder="e.g. John Doe">
-    </mat-form-field>
-
-    <div class="form-row">
-      <mat-form-field appearance="outline">
-        <mat-label>Phone</mat-label>
-        <input matInput [(ngModel)]="newCustomer.phone" placeholder="+880 1234-567890">
-        <mat-icon matPrefix>phone</mat-icon>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Email</mat-label>
-        <input matInput [(ngModel)]="newCustomer.email" type="email" placeholder="customer@email.com">
-        <mat-icon matPrefix>email</mat-icon>
-      </mat-form-field>
-    </div>
-
-    <mat-form-field appearance="outline" class="full-width">
-      <mat-label>Address</mat-label>
-      <input matInput [(ngModel)]="newCustomer.address" placeholder="House #123, Road #45, Dhaka">
-      <mat-icon matPrefix>location_on</mat-icon>
-    </mat-form-field>
-
-    <div class="form-actions">
-      <button mat-stroked-button (click)="toggleNewCustomerForm()" [disabled]="savingCustomer">
-        Cancel
-      </button>
-      <button mat-raised-button color="primary" (click)="saveNewCustomer()" 
-              [disabled]="savingCustomer || !newCustomer.customerName">
-        <mat-spinner *ngIf="savingCustomer" diameter="18" class="btn-spinner"></mat-spinner>
-        <mat-icon *ngIf="!savingCustomer">save</mat-icon>
-        {{ savingCustomer ? 'Saving...' : 'Save Customer' }}
-      </button>
-    </div>
-  </div>
-</div>
-
-    <mat-divider class="custom-divider"></mat-divider>
-
-    <!-- ─── BILL SUMMARY ────────────────────────────── -->
-    <div class="section-summary">
-      <div class="section-header">
-        <span class="section-title"><mat-icon class="sec-icon">receipt_long</mat-icon> Bill Summary</span>
-      </div>
-
-      <div class="summary-grid">
-        <div class="summary-row">
-          <span>Subtotal</span>
-          <span>৳{{ subTotal | number:'1.0-2' }}</span>
-        </div>
-        <div class="summary-row" *ngIf="totalItemDiscount > 0">
-          <span>Item Discount</span>
-          <span class="text-discount">-৳{{ totalItemDiscount | number:'1.0-2' }}</span>
-        </div>
-        <div class="summary-row discount-row">
-          <span>Invoice Discount</span>
-          <div class="discount-input-wrapper">
-            <span class="currency-symbol">৳</span>
-            <input type="number"
-                   [(ngModel)]="globalDiscount"
-                   (change)="applyGlobalDiscount()"
-                   min="0"
-                   [max]="subTotal"
-                   class="discount-input-small">
-            <button mat-icon-button color="primary" (click)="applyGlobalDiscount()">
-              <mat-icon>check_circle</mat-icon>
-            </button>
-          </div>
         </div>
 
         <mat-divider class="custom-divider"></mat-divider>
 
-        <div class="summary-row grand-total">
-          <span class="grand-label">Grand Total</span>
-          <span class="grand-amount">৳{{ grandTotal | number:'1.0-2' }}</span>
+        <div class="payment-lines">
+          <div *ngFor="let line of payments; let i = index" class="payment-line">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="method-field">
+              <mat-label>Method</mat-label>
+              <mat-select [(value)]="line.paymentMethod" (valueChange)="updatePaymentLabel(line)">
+                <mat-option *ngFor="let m of paymentMethods" [value]="m.value">
+                  <mat-icon class="opt-icon">{{ m.icon }}</mat-icon> {{ m.label }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="amount-field">
+              <mat-label>Amount</mat-label>
+              <input matInput type="number" [(ngModel)]="line.amount"
+                     (ngModelChange)="onPaymentAmountChange()" min="0">
+              <span matPrefix>৳&nbsp;</span>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ref-field"
+                            *ngIf="line.paymentMethod !== 1">
+              <mat-label>Transaction ID</mat-label>
+              <input matInput [(ngModel)]="line.transactionRef" placeholder="Optional">
+            </mat-form-field>
+
+            <button mat-icon-button class="btn-remove-line"
+                    *ngIf="payments.length > 1"
+                    (click)="removePaymentLine(i)">
+              <mat-icon>remove_circle</mat-icon>
+            </button>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <mat-divider class="custom-divider"></mat-divider>
+        <button mat-button class="add-split-btn" (click)="addPaymentLine()">
+          <mat-icon>add</mat-icon> Add Split Payment
+        </button>
 
-    <!-- ─── PAYMENT ──────────────────────────────────── -->
-    <div class="section-payment" *ngIf="cart.length > 0">
-      <div class="section-header">
-        <span class="section-title"><mat-icon class="sec-icon">credit_card</mat-icon> Payment</span>
-        <span class="section-badge">Due: ৳{{ grandTotal | number:'1.0-2' }}</span>
-      </div>
+        <mat-divider class="custom-divider"></mat-divider>
 
-      <!-- Quick Payment Buttons -->
-      <div class="quick-pay-label">Quick method:</div>
-      <div class="quick-pay-btns">
-        <button *ngFor="let m of paymentMethods"
-                mat-stroked-button
-                [class.selected]="isMethodSelected(m.value)"
-                (click)="selectPaymentMethod(m.value)">
-          <mat-icon class="pay-badge-icon">{{ m.icon }}</mat-icon> {{ m.label }}
+        <div class="payment-summary">
+          <div class="ps-row">
+            <span>Grand Total</span>
+            <span>৳{{ grandTotal | number:'1.0-2' }}</span>
+          </div>
+          <div class="ps-row">
+            <span>Paid</span>
+            <span class="paid-amount">৳{{ totalPaid | number:'1.0-2' }}</span>
+          </div>
+          <div class="ps-row" *ngIf="changeAmount > 0">
+            <span>Change</span>
+            <span class="change-amount">৳{{ changeAmount | number:'1.0-2' }}</span>
+          </div>
+          <div class="ps-row due-row" *ngIf="dueAmount > 0">
+            <span>Due</span>
+            <span class="due-amount">৳{{ dueAmount | number:'1.0-2' }}</span>
+          </div>
+        </div>
+
+        <div class="due-warning" *ngIf="dueAmount > 0 && !selectedCustomer">
+          Customer selection is required when due amount remains.
+        </div>
+
+        <button mat-raised-button
+                class="complete-sale-btn"
+                [disabled]="!canCompleteSale() || submitting"
+                (click)="completeSale()">
+          <mat-spinner *ngIf="submitting" diameter="22"></mat-spinner>
+          <span *ngIf="!submitting" class="complete-btn-inner">
+            <mat-icon>check_circle</mat-icon>
+            Complete Sale
+          </span>
+          <span *ngIf="submitting">Processing...</span>
         </button>
       </div>
 
-      <mat-divider class="custom-divider"></mat-divider>
+      <!-- Empty Payment State -->
+      <div class="empty-payment" *ngIf="cart.length === 0">
+        <div class="empty-icon">
+          <mat-icon>payments</mat-icon>
+        </div>
+        <p>Add items to start payment</p>
+        <span>Your order summary will appear here</span>
+      </div>
 
-      <!-- Payment Lines -->
-      <div class="payment-lines">
-        <div *ngFor="let line of payments; let i = index" class="payment-line">
-
-          <mat-form-field appearance="outline" class="method-field">
-            <mat-label>Method</mat-label>
-            <mat-select [(value)]="line.paymentMethod" (valueChange)="updatePaymentLabel(line)">
-              <mat-option *ngFor="let m of paymentMethods" [value]="m.value">
-                <mat-icon class="opt-icon">{{ m.icon }}</mat-icon> {{ m.label }}
-              </mat-option>
-            </mat-select>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="amount-field">
-            <mat-label>Amount</mat-label>
-            <input matInput type="number" [(ngModel)]="line.amount"
-                   (ngModelChange)="onPaymentAmountChange()" min="0">
-            <span matPrefix>৳&nbsp;</span>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="ref-field"
-                          *ngIf="line.paymentMethod !== 1">
-            <mat-label>Transaction ID</mat-label>
-            <input matInput [(ngModel)]="line.transactionRef" placeholder="Optional">
-          </mat-form-field>
-
-          <button mat-icon-button class="btn-remove-line"
-                  *ngIf="payments.length > 1"
-                  (click)="removePaymentLine(i)">
-            <mat-icon>remove_circle</mat-icon>
-          </button>
-
+      <!-- Quick Stats -->
+      <div class="quick-stats" *ngIf="cart.length > 0">
+        <div class="stat-item">
+          <span class="stat-label">Item Types</span>
+          <span class="stat-value">{{ cart.length }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Total Qty</span>
+          <span class="stat-value">{{ totalItems }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Avg. Price</span>
+          <span class="stat-value">৳{{ (totalItems > 0 ? (grandTotal / totalItems) : 0) | number:'1.0-0' }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Lines</span>
+          <span class="stat-value">{{ cart.length }}</span>
         </div>
       </div>
 
-      <button mat-button class="add-split-btn" (click)="addPaymentLine()">
-        <mat-icon>add</mat-icon> Add Split Payment
-      </button>
-
-      <mat-divider class="custom-divider"></mat-divider>
-
-      <!-- Payment Summary -->
-      <div class="payment-summary">
-        <div class="ps-row">
-          <span>Grand Total</span>
-          <span>৳{{ grandTotal | number:'1.0-2' }}</span>
-        </div>
-        <div class="ps-row">
-          <span>Paid</span>
-          <span class="paid-amount">৳{{ totalPaid | number:'1.0-2' }}</span>
-        </div>
-        <div class="ps-row" *ngIf="changeAmount > 0">
-          <span>Change</span>
-          <span class="change-amount">৳{{ changeAmount | number:'1.0-2' }}</span>
-        </div>
-        <div class="ps-row due-row" *ngIf="dueAmount > 0">
-          <span>Due</span>
-          <span class="due-amount">৳{{ dueAmount | number:'1.0-2' }}</span>
-        </div>
-      </div>
-
-      <!-- Due Warning -->
-      <div class="due-warning" *ngIf="dueAmount > 0 && !selectedCustomer">
-        Customer selection is required when due amount remains.
-      </div>
-
-      <!-- Complete Sale Button -->
-      <button mat-raised-button
-              class="complete-sale-btn"
-              [disabled]="!canCompleteSale() || submitting"
-              (click)="completeSale()">
-        <mat-spinner *ngIf="submitting" diameter="22"></mat-spinner>
-        <span *ngIf="!submitting">✅ Complete Sale</span>
-        <span *ngIf="submitting">Processing...</span>
-      </button>
     </div>
-
-    <!-- ─── Empty Payment State ────────────────────── -->
-    <div class="empty-payment" *ngIf="cart.length === 0">
-      <div class="empty-icon">
-        <mat-icon>payments</mat-icon>
-      </div>
-      <p>Add items to start payment</p>
-      <span>Your order summary will appear here</span>
-    </div>
-
-    <!-- ─── Quick Stats ────────────────────────────── -->
-    <div class="quick-stats" *ngIf="cart.length > 0">
-      <div class="stat-item">
-        <span class="stat-label">Item Types</span>
-        <span class="stat-value">{{ cart.length }}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Total Qty</span>
-        <span class="stat-value">{{ totalItems }}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Avg. Price</span>
-        <span class="stat-value">৳{{ (totalItems > 0 ? (grandTotal / totalItems) : 0) | number:'1.0-0' }}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Items</span>
-        <span class="stat-value">{{ cart.length }}</span>
-      </div>
-    </div>
-
   </div>
-
 </div>

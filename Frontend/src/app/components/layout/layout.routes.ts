@@ -35,6 +35,11 @@ export const LAYOUT_ROUTES: Routes = [
       
       // ─── SALES (All Users) ──────────────────────────────
       {
+        path: 'sales/new',
+        loadComponent: () =>
+          import('../pos/pos.component').then(m => m.PosComponent)
+      },
+      {
         path: 'sales',
         loadComponent: () =>
           import('../sales/list/sale-list.component').then(m => m.SaleListComponent)

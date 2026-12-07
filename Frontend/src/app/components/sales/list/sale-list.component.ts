@@ -211,7 +211,7 @@ export class SaleListComponent implements OnInit, AfterViewInit {
   }
 
   goToPos(): void {
-    this.router.navigate(['/pos']);
+    this.router.navigate(['/sales/new']);
   }
 
   goToReturns(): void {

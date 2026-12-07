@@ -3,6 +3,7 @@
 import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -32,7 +33,7 @@ interface PaymentLine {
   selector: 'app-pos',
   standalone: true,
   imports: [
-    CommonModule, FormsModule,
+    CommonModule, FormsModule, RouterModule,
     MatCardModule, MatButtonModule, MatIconModule,
     MatFormFieldModule, MatInputModule, MatSelectModule,
     MatDividerModule, MatDialogModule,
@@ -48,7 +49,9 @@ export class PosComponent implements OnInit {
   // ─── Product & Cart ───
   barcodeValue = '';
   searchKeyword = '';
+  allProducts: any[] = [];
   searchResults: any[] = [];
+  loadingProducts = false;
   searching = false;
   cart: CartItem[] = [];
   customers: Customer[] = [];
@@ -95,11 +98,58 @@ export class PosComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    console.log('🚀 POS Component Initialized');
     this.loadCustomers();
     this.loadCategories();
+    this.loadProducts();
     this.resetPayment();
     setTimeout(() => this.focusBarcode(), 300);
+  }
+
+  loadProducts(): void {
+    this.loadingProducts = true;
+    this.posService.getAllProducts().subscribe({
+      next: (res: any) => {
+        this.loadingProducts = false;
+        const list = res?.success && Array.isArray(res.data)
+          ? res.data
+          : (Array.isArray(res?.data?.items) ? res.data.items : []);
+        this.allProducts = list.filter((p: any) => p.isActive !== false);
+        this.applyCatalogFilter();
+      },
+      error: () => {
+        this.loadingProducts = false;
+        this.allProducts = [];
+      }
+    });
+  }
+
+  get catalogProducts(): any[] {
+    const q = this.searchKeyword.trim().toLowerCase();
+    return this.allProducts.filter(p => {
+      const catMatch = !this.selectedCategoryId || Number(p.categoryId) === Number(this.selectedCategoryId);
+      if (!catMatch) return false;
+      if (!q) return true;
+      return (p.productName || '').toLowerCase().includes(q)
+        || (p.barcode || '').toLowerCase().includes(q)
+        || (p.categoryName || '').toLowerCase().includes(q);
+    });
+  }
+
+  applyCatalogFilter(): void {
+    if (this.searchKeyword.trim().length > 0) {
+      this.searchResults = this.catalogProducts;
+    } else {
+      this.searchResults = [];
+    }
+  }
+
+  getCartQty(productId: number): number {
+    return this.cart.find(i => i.productId === productId)?.quantity || 0;
+  }
+
+  selectCategory(catId: number | null): void {
+    this.selectedCategoryId = catId;
+    this.onCategoryChange();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -515,12 +565,15 @@ export class PosComponent implements OnInit {
   }
 
   onSearch(): void {
+    if (this.allProducts.length > 0) {
+      this.applyCatalogFilter();
+      return;
+    }
     if (this.searchKeyword.length < 1) {
       this.searchResults = [];
       return;
     }
     
-    console.log('🔍 Searching product:', this.searchKeyword);
     this.searching = true;
     const params: any = { keyword: this.searchKeyword };
     if (this.selectedCategoryId) params.categoryId = this.selectedCategoryId;
@@ -529,12 +582,10 @@ export class PosComponent implements OnInit {
       next: (res) => {
         this.searching = false;
         this.searchResults = res.success ? res.data : [];
-        console.log(`📥 Search results: ${this.searchResults.length} products found`);
       },
       error: () => {
         this.searching = false;
         this.searchResults = [];
-        console.error('❌ Search error');
       }
     });
   }
@@ -664,7 +715,7 @@ export class PosComponent implements OnInit {
   }
 
   focusBarcode(): void {
-    setTimeout(() => this.barcodeInput?.nativeElement?.focus(), 100);
+    setTimeout(() => this.barcodeInput?.nativeElement?.focus({ preventScroll: true }), 100);
   }
 
   // ─── Apply Discount ─────────────────────────────────────
@@ -716,7 +767,7 @@ export class PosComponent implements OnInit {
       // ✅ Generate PDF using ExportService
       await this.exportService.generateInvoicePDF(sale, `invoice-${sale.invoiceNo}`);
       
-      this.toast.success(`✅ Invoice PDF generated: ${sale.invoiceNo}`);
+      this.toast.success(`Invoice PDF generated: ${sale.invoiceNo}`);
       
     } catch (error) {
       console.error('❌ Invoice PDF error:', error);
@@ -823,7 +874,7 @@ export class PosComponent implements OnInit {
       </head>
       <body>
         <div class="text-center">
-          <div class="shop-name">🛒 SmartMart</div>
+          <div class="shop-name">SmartMart POS</div>
           <div class="shop-sub">Point of Sale System</div>
         </div>
         <div class="divider"></div>
@@ -873,12 +924,12 @@ export class PosComponent implements OnInit {
         </table>
         <div class="divider"></div>
         <div class="footer">
-          Thank you for your purchase! 🙏<br>
+          Thank you for your purchase!<br>
           Have a great day!
         </div>
         <div class="no-print">
-          <button class="btn-print" onclick="window.print()">🖨️ Print / Save as PDF</button>
-          <button class="btn-close" onclick="window.close()">✕ Close</button>
+          <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
+          <button class="btn-close" onclick="window.close()">Close</button>
         </div>
         <script>
           window.onload = function() {
