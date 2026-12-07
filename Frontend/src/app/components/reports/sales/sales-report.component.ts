@@ -1,6 +1,6 @@
 // src/app/components/reports/sales/sales-report.component.ts
 
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -116,7 +116,8 @@ export class SalesReportComponent implements OnInit, OnDestroy {
   constructor(
     private reportService: ReportService,
     private toast: ToastService,
-    private exportService: ExportService
+    private exportService: ExportService,
+    private ngZone: NgZone
   ) {
     const currentYear = new Date().getFullYear();
     for (let i = currentYear - 5; i <= currentYear + 1; i++) {
@@ -138,10 +139,12 @@ export class SalesReportComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.monthlyChart?.destroy();
-    this.yearlyChart?.destroy();
-    this.rangeChart?.destroy();
-    this.paymentChart?.destroy();
+    this.ngZone.runOutsideAngular(() => {
+      this.monthlyChart?.destroy();
+      this.yearlyChart?.destroy();
+      this.rangeChart?.destroy();
+      this.paymentChart?.destroy();
+    });
   }
 
   private formatDate(date: Date): string {
@@ -304,24 +307,28 @@ export class SalesReportComponent implements OnInit, OnDestroy {
   private renderMonthlyChart(): void {
     const canvas = this.monthlyChartCanvas?.nativeElement;
     if (!canvas || !this.monthlyData?.dailySales?.length) return;
-    this.monthlyChart?.destroy();
-    this.monthlyChart = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: this.monthlyData.dailySales.map(d => d.label),
-        datasets: [{
-          label: 'Daily Sales (৳)',
-          data: this.monthlyData.dailySales.map(d => d.grandTotal),
-          backgroundColor: '#4f46e5',
-          borderRadius: 4
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
-      }
+    const daily = this.monthlyData.dailySales;
+    this.ngZone.runOutsideAngular(() => {
+      this.monthlyChart?.destroy();
+      this.monthlyChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: daily.map(d => d.label),
+          datasets: [{
+            label: 'Daily Sales (৳)',
+            data: daily.map(d => d.grandTotal),
+            backgroundColor: '#4f46e5',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
     });
   }
 
@@ -350,31 +357,35 @@ export class SalesReportComponent implements OnInit, OnDestroy {
   private renderYearlyChart(): void {
     const canvas = this.yearlyChartCanvas?.nativeElement;
     if (!canvas || !this.yearlyData?.monthlySales?.length) return;
-    this.yearlyChart?.destroy();
-    this.yearlyChart = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: this.yearlyData.monthlySales.map(m => m.monthName.slice(0, 3)),
-        datasets: [
-          {
-            label: 'Sales (৳)',
-            data: this.yearlyData.monthlySales.map(m => m.totalSales),
-            backgroundColor: '#4f46e5',
-            borderRadius: 5
-          },
-          {
-            label: 'Gross Profit (৳)',
-            data: this.yearlyData.monthlySales.map(m => m.totalProfit),
-            backgroundColor: '#10b981',
-            borderRadius: 5
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: { y: { beginAtZero: true } }
-      }
+    const monthly = this.yearlyData.monthlySales;
+    this.ngZone.runOutsideAngular(() => {
+      this.yearlyChart?.destroy();
+      this.yearlyChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: monthly.map(m => m.monthName.slice(0, 3)),
+          datasets: [
+            {
+              label: 'Sales (৳)',
+              data: monthly.map(m => m.totalSales),
+              backgroundColor: '#4f46e5',
+              borderRadius: 5
+            },
+            {
+              label: 'Gross Profit (৳)',
+              data: monthly.map(m => m.totalProfit),
+              backgroundColor: '#10b981',
+              borderRadius: 5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
     });
   }
 
@@ -411,26 +422,30 @@ export class SalesReportComponent implements OnInit, OnDestroy {
   private renderRangeChart(): void {
     const canvas = this.rangeChartCanvas?.nativeElement;
     if (!canvas || this.rangeData.length === 0) return;
-    this.rangeChart?.destroy();
-    this.rangeChart = new Chart(canvas, {
-      type: 'line',
-      data: {
-        labels: this.rangeData.map(d => d.label),
-        datasets: [{
-          label: 'Revenue (৳)',
-          data: this.rangeData.map(d => d.grandTotal),
-          borderColor: '#4f46e5',
-          backgroundColor: 'rgba(79, 70, 229, 0.12)',
-          fill: true,
-          tension: 0.35
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
-      }
+    const range = this.rangeData;
+    this.ngZone.runOutsideAngular(() => {
+      this.rangeChart?.destroy();
+      this.rangeChart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: range.map(d => d.label),
+          datasets: [{
+            label: 'Revenue (৳)',
+            data: range.map(d => d.grandTotal),
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
     });
   }
 
@@ -513,23 +528,27 @@ export class SalesReportComponent implements OnInit, OnDestroy {
   private renderPaymentChart(): void {
     const canvas = this.paymentChartCanvas?.nativeElement;
     if (!canvas || this.paymentData.length === 0) return;
-    this.paymentChart?.destroy();
-    this.paymentChart = new Chart(canvas, {
-      type: 'doughnut',
-      data: {
-        labels: this.paymentData.map(p => p.paymentMethodName),
-        datasets: [{
-          data: this.paymentData.map(p => p.totalAmount),
-          backgroundColor: ['#4f46e5', '#10b981', '#ec4899', '#f59e0b', '#0ea5e9', '#64748b'],
-          borderWidth: 2,
-          borderColor: '#ffffff'
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '62%'
-      }
+    const pay = this.paymentData;
+    this.ngZone.runOutsideAngular(() => {
+      this.paymentChart?.destroy();
+      this.paymentChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+          labels: pay.map(p => p.paymentMethodName),
+          datasets: [{
+            data: pay.map(p => p.totalAmount),
+            backgroundColor: ['#4f46e5', '#10b981', '#ec4899', '#f59e0b', '#0ea5e9', '#64748b'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          cutout: '62%'
+        }
+      });
     });
   }
 

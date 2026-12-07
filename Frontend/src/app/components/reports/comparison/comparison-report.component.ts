@@ -1,6 +1,6 @@
 // src/app/components/reports/comparison/comparison-report.component.ts
 
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -459,7 +459,8 @@ export class ComparisonReportComponent implements OnInit, OnDestroy {
   constructor(
     private reportService: ReportService,
     private toast: ToastService,
-    private exportService: ExportService
+    private exportService: ExportService,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -468,7 +469,7 @@ export class ComparisonReportComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.chart?.destroy();
+    this.ngZone.runOutsideAngular(() => this.chart?.destroy());
   }
 
   onTypeChange(): void {
@@ -529,37 +530,43 @@ export class ComparisonReportComponent implements OnInit, OnDestroy {
     const canvas = this.comparisonChartCanvas?.nativeElement;
     if (!canvas || !this.data || !this.data.details || this.data.details.length === 0) return;
 
-    this.chart?.destroy();
     const topDetails = this.data.details.slice(0, 8);
-    this.chart = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: topDetails.map(d => d.itemName),
-        datasets: [
-          {
-            label: this.data.period1Label,
-            data: topDetails.map(d => d.period1Value),
-            backgroundColor: '#4f46e5',
-            borderRadius: 6
-          },
-          {
-            label: this.data.period2Label,
-            data: topDetails.map(d => d.period2Value),
-            backgroundColor: '#f59e0b',
-            borderRadius: 6
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'top' }
+    const p1Label = this.data.period1Label;
+    const p2Label = this.data.period2Label;
+
+    this.ngZone.runOutsideAngular(() => {
+      this.chart?.destroy();
+      this.chart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: topDetails.map(d => d.itemName),
+          datasets: [
+            {
+              label: p1Label,
+              data: topDetails.map(d => d.period1Value),
+              backgroundColor: '#4f46e5',
+              borderRadius: 6
+            },
+            {
+              label: p2Label,
+              data: topDetails.map(d => d.period2Value),
+              backgroundColor: '#f59e0b',
+              borderRadius: 6
+            }
+          ]
         },
-        scales: {
-          y: { beginAtZero: true }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: {
+            legend: { position: 'top' }
+          },
+          scales: {
+            y: { beginAtZero: true }
+          }
         }
-      }
+      });
     });
   }
 

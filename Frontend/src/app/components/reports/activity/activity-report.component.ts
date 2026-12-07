@@ -1,6 +1,6 @@
 // src/app/components/reports/activity/activity-report.component.ts
 
-import { Component, OnInit, AfterViewInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -18,6 +18,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSortModule } from '@angular/material/sort';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { Chart, registerables } from 'chart.js';
 import { ToastService } from '../../../core/services/toast.service';
 import { ExportService, ExportColumn } from '../../../core/services/export.service';
@@ -49,6 +51,13 @@ interface AuditSummaryDto {
   monthActivities: number;
   byEntityType: { [key: string]: number };
   byAction: { [key: string]: number };
+}
+
+interface DistributionItem {
+  key: string;
+  value: number;
+  pct: number;
+  color?: string;
 }
 
 @Component({
@@ -163,21 +172,21 @@ interface AuditSummaryDto {
       </div>
 
       <!-- Charts & Distribution Row -->
-      <div *ngIf="!loading && summary && (entityTypeList.length > 0 || actionList.length > 0)" class="charts-row">
+      <div *ngIf="!loading && (entityTypeItems.length > 0 || actionItems.length > 0)" class="charts-row">
         <div class="chart-card">
           <div class="chart-card-head">
             <h3><mat-icon>donut_large</mat-icon> Activity by Module</h3>
-            <span class="badge-pill">{{ entityTypeList.length }} Modules</span>
+            <span class="badge-pill">{{ totalModulesCount }} Modules</span>
           </div>
           <div class="chart-body">
             <div class="canvas-wrap">
-              <canvas #entityChartCanvas></canvas>
+              <canvas #entityChartCanvas width="170" height="170"></canvas>
             </div>
             <div class="chart-items">
-              <div class="chart-item" *ngFor="let item of entityTypeList | slice:0:6">
+              <div class="chart-item" *ngFor="let item of entityTypeItems; trackBy: trackByKey">
                 <span class="chart-label">{{ item.key }}</span>
                 <div class="chart-bar-track">
-                  <div class="chart-bar" [style.width.%]="getPercentage(item.value, summary.totalActivities)"></div>
+                  <div class="chart-bar" [style.width.%]="item.pct"></div>
                 </div>
                 <span class="chart-value">{{ item.value }}</span>
               </div>
@@ -188,14 +197,13 @@ interface AuditSummaryDto {
         <div class="chart-card">
           <div class="chart-card-head">
             <h3><mat-icon>bolt</mat-icon> Activity by Action</h3>
-            <span class="badge-pill">{{ actionList.length }} Actions</span>
+            <span class="badge-pill">{{ totalActionsCount }} Actions</span>
           </div>
           <div class="chart-items action-bars">
-            <div class="chart-item" *ngFor="let item of actionList | slice:0:8">
+            <div class="chart-item" *ngFor="let item of actionItems; trackBy: trackByKey">
               <span class="chart-label">{{ item.key }}</span>
               <div class="chart-bar-track">
-                <div class="chart-bar" [style.width.%]="getPercentage(item.value, summary.totalActivities)"
-                     [style.background]="getActionColor(item.key)"></div>
+                <div class="chart-bar" [style.width.%]="item.pct" [style.background]="item.color"></div>
               </div>
               <span class="chart-value">{{ item.value }}</span>
             </div>
@@ -238,7 +246,7 @@ interface AuditSummaryDto {
         </div>
 
         <div class="table-container">
-          <table mat-table [dataSource]="dataSource" matSort class="modern-table">
+          <table mat-table [dataSource]="dataSource" [trackBy]="trackByAuditId" class="modern-table">
 
             <ng-container matColumnDef="entityTypeName">
               <th mat-header-cell *matHeaderCellDef>Module</th>
@@ -291,7 +299,7 @@ interface AuditSummaryDto {
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef>Inspect</th>
               <td mat-cell *matCellDef="let row">
-                <button mat-icon-button color="primary" matTooltip="Inspect activity" (click)="openDetail(row)">
+                <button mat-icon-button color="primary" matTooltip="Inspect activity" (click)="$event.stopPropagation(); openDetail(row)">
                   <mat-icon>visibility</mat-icon>
                 </button>
               </td>
@@ -503,6 +511,7 @@ interface AuditSummaryDto {
       border-radius: 16px;
       padding: 20px 24px;
       border: 1px solid #e2e8f0;
+      min-width: 0;
     }
     .chart-card-head {
       display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
@@ -517,13 +526,13 @@ interface AuditSummaryDto {
       color: #4f46e5; font-size: 11px; font-weight: 600;
     }
 
-    .chart-body { display: grid; grid-template-columns: 170px 1fr; gap: 18px; align-items: center; }
-    .canvas-wrap { width: 170px; height: 170px; position: relative; }
-    .chart-items { display: flex; flex-direction: column; gap: 10px; }
+    .chart-body { display: flex; gap: 20px; align-items: center; }
+    .canvas-wrap { width: 170px; height: 170px; flex-shrink: 0; position: relative; overflow: hidden; }
+    .chart-items { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
     .chart-item { display: flex; align-items: center; gap: 10px; }
     .chart-label { font-size: 12px; font-weight: 500; color: #475569; min-width: 95px; }
     .chart-bar-track { flex: 1; height: 8px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
-    .chart-bar { height: 100%; background: linear-gradient(90deg, #4f46e5, #3b82f6); border-radius: 999px; transition: width 0.4s ease; }
+    .chart-bar { height: 100%; background: linear-gradient(90deg, #4f46e5, #3b82f6); border-radius: 999px; }
     .chart-value { font-size: 12px; font-weight: 700; color: #0f172a; min-width: 34px; text-align: right; }
 
     .table-card {
@@ -639,18 +648,23 @@ interface AuditSummaryDto {
     @media (max-width: 600px) {
       .activity-report-container { padding: 14px; }
       .summary-cards { grid-template-columns: 1fr; }
-      .chart-body { grid-template-columns: 1fr; }
+      .chart-body { flex-direction: column; align-items: stretch; }
       .canvas-wrap { margin: 0 auto; }
       .compact-field { width: 100%; }
     }
   `]
 })
-export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy {
+export class ActivityReportComponent implements OnInit, OnDestroy {
   @ViewChild('entityChartCanvas') entityChartCanvas?: ElementRef<HTMLCanvasElement>;
   private entityChart: Chart | null = null;
   private searchTimer: any;
 
   summary: AuditSummaryDto | null = null;
+  entityTypeItems: DistributionItem[] = [];
+  actionItems: DistributionItem[] = [];
+  totalModulesCount = 0;
+  totalActionsCount = 0;
+
   activities: AuditLogDto[] = [];
   dataSource = new MatTableDataSource<AuditLogDto>([]);
   selectedActivity: AuditLogDto | null = null;
@@ -699,7 +713,8 @@ export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy
   constructor(
     private auditService: AuditService,
     private toast: ToastService,
-    private exportService: ExportService
+    private exportService: ExportService,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -707,14 +722,15 @@ export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy
     this.loadReport();
   }
 
-  ngAfterViewInit(): void {
-    this.renderChart();
-  }
-
   ngOnDestroy(): void {
-    this.entityChart?.destroy();
+    this.ngZone.runOutsideAngular(() => {
+      this.entityChart?.destroy();
+    });
     if (this.searchTimer) clearTimeout(this.searchTimer);
   }
+
+  trackByKey = (_: number, item: DistributionItem) => item.key;
+  trackByAuditId = (_: number, item: AuditLogDto) => item.auditLogId;
 
   private toLocalDateStr(d: Date): string {
     const year = d.getFullYear();
@@ -748,16 +764,31 @@ export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy
     }
   }
 
+  private buildFilterParams(): any {
+    const params: any = {
+      page: this.currentPage,
+      pageSize: this.pageSize
+    };
+    if (this.fromDate) params.fromDate = this.toLocalDateStr(this.fromDate);
+    if (this.toDate) params.toDate = this.toLocalDateStr(this.toDate);
+    if (this.entityTypeFilter !== 'all') params.entityType = this.entityTypeFilter;
+    if (this.actionFilter !== 'all') params.action = this.actionFilter;
+    if (this.searchTerm.trim()) params.searchTerm = this.searchTerm.trim();
+    return params;
+  }
+
   loadReport(): void {
     this.loading = true;
-    this.auditService.getSummary().subscribe({
-      next: (res) => {
-        if (res?.success && res.data) {
-          this.summary = res.data;
-          setTimeout(() => this.renderChart(), 50);
-        }
-      },
-      error: () => {
+    forkJoin({
+      summary: this.auditService.getSummary().pipe(catchError(() => of(null))),
+      history: this.auditService.getHistory(this.buildFilterParams()).pipe(catchError(() => of(null)))
+    }).subscribe(({ summary, history }) => {
+      this.loading = false;
+
+      if (summary?.success && summary.data) {
+        this.summary = summary.data;
+        this.computeDistributions();
+      } else {
         this.summary = this.summary ?? {
           totalActivities: 0,
           todayActivities: 0,
@@ -767,25 +798,25 @@ export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy
           byAction: {}
         };
       }
-    });
 
-    this.loadActivities();
+      if (history?.success) {
+        const items = Array.isArray(history.data) ? history.data : (history.data?.items || []);
+        this.activities = items;
+        this.totalCount = history.totalCount ?? history.data?.totalCount ?? items.length;
+        this.dataSource.data = this.activities;
+      } else {
+        this.activities = [];
+        this.dataSource.data = [];
+        this.toast.error('Failed to load activities.');
+      }
+
+      setTimeout(() => this.renderChart(), 30);
+    });
   }
 
   loadActivities(): void {
     this.loading = true;
-    const params: any = {
-      page: this.currentPage,
-      pageSize: this.pageSize
-    };
-
-    if (this.fromDate) params.fromDate = this.toLocalDateStr(this.fromDate);
-    if (this.toDate) params.toDate = this.toLocalDateStr(this.toDate);
-    if (this.entityTypeFilter !== 'all') params.entityType = this.entityTypeFilter;
-    if (this.actionFilter !== 'all') params.action = this.actionFilter;
-    if (this.searchTerm.trim()) params.searchTerm = this.searchTerm.trim();
-
-    this.auditService.getHistory(params).subscribe({
+    this.auditService.getHistory(this.buildFilterParams()).subscribe({
       next: (res) => {
         this.loading = false;
         if (res?.success) {
@@ -793,7 +824,7 @@ export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy
           this.activities = items;
           this.totalCount = res.totalCount ?? res.data?.totalCount ?? items.length;
           this.dataSource.data = this.activities;
-          setTimeout(() => this.renderChart(), 50);
+          setTimeout(() => this.renderChart(), 30);
         } else {
           this.activities = [];
           this.dataSource.data = [];
@@ -809,33 +840,62 @@ export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy
     });
   }
 
+  private computeDistributions(): void {
+    if (!this.summary) return;
+    const total = this.summary.totalActivities || 0;
+
+    const allEntities = Object.entries(this.summary.byEntityType || {})
+      .map(([key, value]) => ({
+        key,
+        value,
+        pct: total > 0 ? Math.round((value / total) * 100) : 0
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    this.totalModulesCount = allEntities.length;
+    this.entityTypeItems = allEntities.slice(0, 6);
+
+    const allActions = Object.entries(this.summary.byAction || {})
+      .map(([key, value]) => ({
+        key,
+        value,
+        pct: total > 0 ? Math.round((value / total) * 100) : 0,
+        color: this.getActionColor(key)
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    this.totalActionsCount = allActions.length;
+    this.actionItems = allActions.slice(0, 8);
+  }
+
   private renderChart(): void {
     const canvas = this.entityChartCanvas?.nativeElement;
-    if (!canvas || !this.summary) return;
-    const entries = this.entityTypeList.slice(0, 6);
-    if (entries.length === 0) return;
+    if (!canvas || this.entityTypeItems.length === 0) return;
 
-    this.entityChart?.destroy();
-    const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
-    this.entityChart = new Chart(canvas, {
-      type: 'doughnut',
-      data: {
-        labels: entries.map(e => e.key),
-        datasets: [{
-          data: entries.map(e => e.value),
-          backgroundColor: palette,
-          borderWidth: 2,
-          borderColor: '#ffffff'
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '64%',
-        plugins: {
-          legend: { display: false }
+    this.ngZone.runOutsideAngular(() => {
+      this.entityChart?.destroy();
+      const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+      this.entityChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+          labels: this.entityTypeItems.map(e => e.key),
+          datasets: [{
+            data: this.entityTypeItems.map(e => e.value),
+            backgroundColor: palette,
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: false,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          cutout: '64%',
+          plugins: {
+            legend: { display: false }
+          }
         }
-      }
+      });
     });
   }
 
@@ -889,25 +949,6 @@ export class ActivityReportComponent implements OnInit, AfterViewInit, OnDestroy
 
   closeDetail(): void {
     this.selectedActivity = null;
-  }
-
-  get entityTypeList(): { key: string; value: number }[] {
-    if (!this.summary?.byEntityType) return [];
-    return Object.entries(this.summary.byEntityType)
-      .map(([key, value]) => ({ key, value }))
-      .sort((a, b) => b.value - a.value);
-  }
-
-  get actionList(): { key: string; value: number }[] {
-    if (!this.summary?.byAction) return [];
-    return Object.entries(this.summary.byAction)
-      .map(([key, value]) => ({ key, value }))
-      .sort((a, b) => b.value - a.value);
-  }
-
-  getPercentage(value: number, total: number): number {
-    if (!total) return 0;
-    return Math.round((value / total) * 100);
   }
 
   getActionColor(action: string): string {

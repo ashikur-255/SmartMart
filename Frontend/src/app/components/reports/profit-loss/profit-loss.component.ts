@@ -1,6 +1,6 @@
 // src/app/components/reports/profit-loss/profit-loss.component.ts
 
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -57,7 +57,8 @@ export class ProfitLossComponent implements OnInit, OnDestroy {
   constructor(
     private reportService: ReportService,
     private toast: ToastService,
-    private exportService: ExportService
+    private exportService: ExportService,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -65,7 +66,7 @@ export class ProfitLossComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.chart?.destroy();
+    this.ngZone.runOutsideAngular(() => this.chart?.destroy());
   }
 
   private formatDate(date: Date): string {
@@ -127,37 +128,41 @@ export class ProfitLossComponent implements OnInit, OnDestroy {
   private renderChart(): void {
     const canvas = this.plChartCanvas?.nativeElement;
     if (!canvas || !this.data) return;
+    const d = this.data;
 
-    this.chart?.destroy();
-    this.chart = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: ['Net Sales', 'COGS', 'Gross Profit', 'Expenses', 'Net Profit'],
-        datasets: [{
-          label: 'Amount (৳)',
-          data: [
-            this.data.netSales,
-            this.data.costOfGoodsSold,
-            this.data.grossProfit,
-            this.data.totalExpenses,
-            this.data.netProfit
-          ],
-          backgroundColor: [
-            '#3b82f6',
-            '#f59e0b',
-            '#10b981',
-            '#ef4444',
-            this.data.netProfit >= 0 ? '#16a34a' : '#dc2626'
-          ],
-          borderRadius: 8
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
-      }
+    this.ngZone.runOutsideAngular(() => {
+      this.chart?.destroy();
+      this.chart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: ['Net Sales', 'COGS', 'Gross Profit', 'Expenses', 'Net Profit'],
+          datasets: [{
+            label: 'Amount (৳)',
+            data: [
+              d.netSales,
+              d.costOfGoodsSold,
+              d.grossProfit,
+              d.totalExpenses,
+              d.netProfit
+            ],
+            backgroundColor: [
+              '#3b82f6',
+              '#f59e0b',
+              '#10b981',
+              '#ef4444',
+              d.netProfit >= 0 ? '#16a34a' : '#dc2626'
+            ],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
     });
   }
 
