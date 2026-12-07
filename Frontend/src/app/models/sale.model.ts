@@ -226,10 +226,13 @@ export interface RefundResponseDto {
 export interface RefundSummaryDto {
   totalRefunds: number;
   totalRefundAmount: number;
+  averageRefundAmount?: number;
   cashRefunds: number;
   onlineRefunds: number;
   storeCredits: number;
   refundMethods: RefundMethodSummaryDto[];
+  dailyTrend?: { dateLabel: string; count: number; amount: number }[];
+  recentRefunds?: any[];
 }
 
 export interface RefundMethodSummaryDto {
@@ -237,6 +240,7 @@ export interface RefundMethodSummaryDto {
   methodDisplay: string;
   count: number;
   totalAmount: number;
+  percentage?: number;
 }
 
 // ─── Detail & History ───────────────────────────────────────

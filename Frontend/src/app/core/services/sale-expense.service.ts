@@ -92,8 +92,8 @@ export class SaleReturnService {
   }
 
   // ─── Get all refunds ──────────────────────────────────────
-  getAllRefunds(): Observable<ApiResponse<any[]>> {
-    return this.api.get<ApiResponse<any[]>>('refund');
+  getAllRefunds(params?: { fromDate?: string; toDate?: string; method?: number | string; search?: string }): Observable<ApiResponse<any[]>> {
+    return this.api.get<ApiResponse<any[]>>('refund', params);
   }
 
   // ─── Get refund by ID ─────────────────────────────────────

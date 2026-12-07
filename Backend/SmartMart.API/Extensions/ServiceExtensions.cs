@@ -134,6 +134,7 @@ namespace SmartMart.API.Extensions
 
             // Return + Stock
             services.AddScoped<ISaleReturnService, SaleReturnService>();
+            services.AddScoped<IRefundService, RefundService>();
             services.AddScoped<IStockAdjustmentService, StockAdjustmentService>();
 
             // Expense

@@ -120,7 +120,7 @@ export class RefundModalComponent {
 
   refundOptions = [
     { value: RefundMethod.Cash, label: 'Cash Refund' },
-    { value: RefundMethod.Bkash, label: 'bKash' },
+    { value: RefundMethod.Bkash, label: 'Exchange / bKash' },
     { value: RefundMethod.Nagad, label: 'Nagad' },
     { value: RefundMethod.Rocket, label: 'Rocket' },
     { value: RefundMethod.BankTransfer, label: 'Bank Transfer' },
