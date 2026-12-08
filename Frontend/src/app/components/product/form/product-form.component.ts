@@ -31,14 +31,14 @@ import { ToastService } from '../../../core/services/toast.service';
       <div class="modal-header">
         <div class="header-left">
           <div class="header-icon" [class.edit]="isEdit">
-            <mat-icon>{{ isEdit ? 'edit' : 'add' }}</mat-icon>
+            <mat-icon>{{ isEdit ? 'edit' : 'add_box' }}</mat-icon>
           </div>
           <div>
             <h2>{{ isEdit ? 'Edit Product' : 'Add New Product' }}</h2>
-            <p class="header-subtitle">{{ isEdit ? 'Update product details' : 'Create a new product' }}</p>
+            <p class="header-subtitle">{{ isEdit ? 'Update catalog details, pricing & stock thresholds' : 'Create a new catalog item for POS & purchases' }}</p>
           </div>
         </div>
-        <button mat-icon-button class="btn-close" (click)="close()">
+        <button mat-icon-button class="btn-close" (click)="close()" aria-label="Close">
           <mat-icon>close</mat-icon>
         </button>
       </div>
@@ -46,98 +46,99 @@ import { ToastService } from '../../../core/services/toast.service';
       <mat-divider></mat-divider>
 
       <!-- ─── Form ────────────────────────────────────────────── -->
-      <mat-dialog-content class="modal-body">
+      <div class="modal-body">
         <form [formGroup]="form" (ngSubmit)="save()">
 
           <!-- ═══ SECTION 1: Basic Information ═══ -->
           <div class="form-section">
             <div class="section-header">
-              <span class="section-icon">📋</span>
+              <mat-icon class="section-mat-icon">inventory_2</mat-icon>
               <span class="section-title">Basic Information</span>
-              <span class="section-badge">Required</span>
+              <span class="section-badge">Required fields</span>
             </div>
 
             <!-- Product Name -->
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Product Name *</mat-label>
-              <input matInput formControlName="productName" placeholder="e.g. iPhone 15 Pro Max">
-              <mat-error *ngIf="form.get('productName')?.hasError('required')">Required</mat-error>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width field-gap">
+              <mat-label>Product Name</mat-label>
+              <input matInput formControlName="productName" placeholder="e.g. HP 15 Intel Core i3 Laptop">
+              <mat-error *ngIf="form.get('productName')?.hasError('required')">Product name is required</mat-error>
             </mat-form-field>
 
             <!-- Category + Brand -->
             <div class="form-row">
-              <mat-form-field appearance="outline">
-                <mat-label>Category *</mat-label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Category</mat-label>
                 <mat-select formControlName="categoryId">
                   <mat-option *ngFor="let c of categories" [value]="c.categoryId">
                     {{ c.categoryName }}
                   </mat-option>
                 </mat-select>
-                <mat-error *ngIf="form.get('categoryId')?.hasError('required')">Required</mat-error>
+                <mat-error *ngIf="form.get('categoryId')?.hasError('required')">Category is required</mat-error>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Brand *</mat-label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Brand</mat-label>
                 <mat-select formControlName="brandId">
                   <mat-option *ngFor="let b of brands" [value]="b.brandId">
                     {{ b.brandName }}
                   </mat-option>
                 </mat-select>
-                <mat-error *ngIf="form.get('brandId')?.hasError('required')">Required</mat-error>
+                <mat-error *ngIf="form.get('brandId')?.hasError('required')">Brand is required</mat-error>
               </mat-form-field>
             </div>
 
             <!-- UOM + Supplier -->
             <div class="form-row">
-              <mat-form-field appearance="outline">
-                <mat-label>Unit (UOM) *</mat-label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Unit (UOM)</mat-label>
                 <mat-select formControlName="uomId">
                   <mat-option *ngFor="let u of uoms" [value]="u.uomId">
                     {{ u.uomName }}
                   </mat-option>
                 </mat-select>
-                <mat-error *ngIf="form.get('uomId')?.hasError('required')">Required</mat-error>
+                <mat-error *ngIf="form.get('uomId')?.hasError('required')">Unit is required</mat-error>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Supplier *</mat-label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Supplier</mat-label>
                 <mat-select formControlName="supplierId">
                   <mat-option *ngFor="let s of suppliers" [value]="s.supplierId">
                     {{ s.supplierName }}
                   </mat-option>
                 </mat-select>
-                <mat-error *ngIf="form.get('supplierId')?.hasError('required')">Required</mat-error>
+                <mat-error *ngIf="form.get('supplierId')?.hasError('required')">Supplier is required</mat-error>
               </mat-form-field>
             </div>
 
             <!-- Barcode + SKU -->
-            <div class="form-row">
-              <mat-form-field appearance="outline">
+            <div class="form-row hinted-row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Barcode</mat-label>
-                <input matInput formControlName="barcode" placeholder="Leave blank to auto-generate">
+                <input matInput formControlName="barcode" placeholder="Auto-generated if empty">
                 <mat-icon matSuffix>qr_code</mat-icon>
-                <mat-hint>Auto-generated if empty</mat-hint>
+                <mat-hint>Leave blank to auto-generate</mat-hint>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>SKU (Internal Code)</mat-label>
                 <input matInput formControlName="sku" placeholder="e.g. PH-001">
-                <mat-hint>Optional reference code</mat-hint>
+                <mat-hint>Optional internal reference</mat-hint>
               </mat-form-field>
             </div>
 
             <!-- Image URL -->
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>🖼️ Product Image URL</mat-label>
-              <input matInput formControlName="imageUrl" placeholder="https://example.com/product-image.jpg">
-              <mat-icon matSuffix>image</mat-icon>
-              <mat-hint>Paste a direct image URL</mat-hint>
-            </mat-form-field>
+            <div class="image-url-row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
+                <mat-label>Product Image URL</mat-label>
+                <mat-icon matPrefix>link</mat-icon>
+                <input matInput formControlName="imageUrl" placeholder="https://example.com/product-image.jpg">
+                <mat-icon matSuffix>image</mat-icon>
+                <mat-hint>Optional direct image link for catalog thumbnails</mat-hint>
+              </mat-form-field>
 
-            <!-- Image Preview -->
-            <div *ngIf="form.get('imageUrl')?.value" class="image-preview">
-              <img [src]="form.get('imageUrl')?.value" alt="Product preview">
-              <span class="preview-label">🖼️ Image Preview</span>
+              <div *ngIf="form.get('imageUrl')?.value" class="image-thumb-box">
+                <img [src]="form.get('imageUrl')?.value" alt="Product preview">
+              </div>
             </div>
           </div>
 
@@ -146,8 +147,8 @@ import { ToastService } from '../../../core/services/toast.service';
           <!-- ═══ SECTION 2: Pricing & Profit ═══ -->
           <div class="form-section">
             <div class="section-header">
-              <span class="section-icon">💰</span>
-              <span class="section-title">Pricing & Profit</span>
+              <mat-icon class="section-mat-icon emerald">sell</mat-icon>
+              <span class="section-title">Pricing &amp; Profit</span>
               <span class="section-badge profit-badge" *ngIf="profit > 0">
                 Profit: ৳{{ profit }} ({{ profitPercent }}%)
               </span>
@@ -155,57 +156,56 @@ import { ToastService } from '../../../core/services/toast.service';
 
             <!-- Pricing Guide -->
             <div class="pricing-guide">
-              <span class="guide-item cost">🟢 Cost Price</span>
-              <span class="guide-arrow"> ≤ </span>
-              <span class="guide-item wholesale">🟡 Wholesale</span>
-              <span class="guide-arrow"> ≤ </span>
-              <span class="guide-item sell">🔵 Selling Price</span>
-              <span class="guide-arrow"> ≤ </span>
-              <span class="guide-item mrp">🔴 MRP</span>
+              <span class="guide-pill cost">Cost Price</span>
+              <mat-icon class="guide-arrow">chevron_right</mat-icon>
+              <span class="guide-pill wholesale">Wholesale</span>
+              <mat-icon class="guide-arrow">chevron_right</mat-icon>
+              <span class="guide-pill sell">Retail Price</span>
+              <mat-icon class="guide-arrow">chevron_right</mat-icon>
+              <span class="guide-pill mrp">MRP</span>
             </div>
-            <small class="guide-hint">Tip: Selling Price should be between Cost Price and MRP for profit.</small>
 
             <!-- Cost + Wholesale -->
-            <div class="form-row">
-              <mat-form-field appearance="outline">
-                <mat-label>Cost Price (Purchase) *</mat-label>
+            <div class="form-row hinted-row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Cost Price (Purchase)</mat-label>
+                <span matTextPrefix>৳&nbsp;</span>
                 <input matInput type="number" formControlName="costPrice" min="0" step="0.01">
-                <span matPrefix>৳&nbsp;</span>
-                <mat-error *ngIf="form.get('costPrice')?.hasError('required')">Required</mat-error>
-                <mat-hint>What you paid to supplier</mat-hint>
+                <mat-error *ngIf="form.get('costPrice')?.hasError('required')">Cost price is required</mat-error>
+                <mat-hint>Purchase price from supplier</mat-hint>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Wholesale Price (Bulk)</mat-label>
+                <span matTextPrefix>৳&nbsp;</span>
                 <input matInput type="number" formControlName="wholesalePrice" min="0" step="0.01">
-                <span matPrefix>৳&nbsp;</span>
-                <mat-hint>Price for bulk/business buyers</mat-hint>
+                <mat-hint>Optional bulk buyer price</mat-hint>
               </mat-form-field>
             </div>
 
             <!-- Selling + MRP -->
-            <div class="form-row">
-              <mat-form-field appearance="outline" class="highlight-field">
-                <mat-label>Selling Price (Retail) *</mat-label>
+            <div class="form-row hinted-row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="highlight-field">
+                <mat-label>Selling Price (Retail)</mat-label>
+                <span matTextPrefix>৳&nbsp;</span>
                 <input matInput type="number" formControlName="sellingPrice" min="0.01" step="0.01">
-                <span matPrefix>৳&nbsp;</span>
-                <mat-error *ngIf="form.get('sellingPrice')?.hasError('required')">Required</mat-error>
-                <mat-hint>Your main selling price to customers</mat-hint>
+                <mat-error *ngIf="form.get('sellingPrice')?.hasError('required')">Selling price is required</mat-error>
+                <mat-hint>POS customer retail price</mat-hint>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>MRP (Max Retail Price)</mat-label>
+                <span matTextPrefix>৳&nbsp;</span>
                 <input matInput type="number" formControlName="mrp" min="0" step="0.01">
-                <span matPrefix>৳&nbsp;</span>
-                <mat-hint>Printed on the product package</mat-hint>
+                <mat-hint>Printed maximum retail price</mat-hint>
               </mat-form-field>
             </div>
 
             <!-- Live Profit Indicator -->
             <div class="profit-card" *ngIf="form.get('sellingPrice')?.value > 0 && form.get('costPrice')?.value > 0">
               <div class="profit-left">
-                <span class="profit-label">💹 Your Profit per Unit</span>
-                <span class="profit-amount">৳ {{ profit }}</span>
+                <span class="profit-label">Estimated Profit per Unit</span>
+                <span class="profit-amount">৳{{ profit }}</span>
               </div>
               <div class="profit-right">
                 <span class="profit-label">Margin</span>
@@ -219,50 +219,52 @@ import { ToastService } from '../../../core/services/toast.service';
           <!-- ═══ SECTION 3: Stock & Settings ═══ -->
           <div class="form-section">
             <div class="section-header">
-              <span class="section-icon">📦</span>
-              <span class="section-title">Stock & Settings</span>
+              <mat-icon class="section-mat-icon indigo">warehouse</mat-icon>
+              <span class="section-title">Stock &amp; Settings</span>
             </div>
 
-            <div class="form-row">
-              <mat-form-field appearance="outline">
+            <div class="form-row hinted-row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Current Stock Quantity</mat-label>
                 <input matInput type="number" formControlName="currentStockQty" min="0">
-                <mat-hint>How many do you have right now?</mat-hint>
+                <mat-hint>Opening / current inventory units</mat-hint>
                 <mat-error *ngIf="form.get('currentStockQty')?.hasError('min')">Cannot be negative</mat-error>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Reorder Level (Alert)</mat-label>
                 <input matInput type="number" formControlName="reorderLevel" min="0">
-                <mat-hint>Get alert when stock goes below this</mat-hint>
+                <mat-hint>Low-stock warning threshold</mat-hint>
               </mat-form-field>
             </div>
 
             <div class="checkbox-row">
               <mat-checkbox formControlName="hasExpiry" color="primary">
-                ⏳ Has Expiry Date
+                Track Expiry Date
               </mat-checkbox>
               <mat-checkbox formControlName="isActive" color="primary" *ngIf="isEdit">
-                ✅ Active (visible in POS)
+                Active (visible in POS)
               </mat-checkbox>
             </div>
           </div>
 
         </form>
-      </mat-dialog-content>
+      </div>
+
+      <mat-divider></mat-divider>
 
       <!-- ─── Footer ───────────────────────────────────────────── -->
       <div class="modal-footer">
         <button mat-stroked-button class="btn-cancel" (click)="close()" [disabled]="saving" type="button">
           Cancel
         </button>
-        <button mat-raised-button class="btn-save" 
-                (click)="save()" 
-                [disabled]="saving || form.invalid" 
+        <button mat-flat-button class="btn-save"
+                (click)="save()"
+                [disabled]="saving || form.invalid"
                 type="button">
           <mat-spinner *ngIf="saving" diameter="18" class="btn-spinner"></mat-spinner>
           <mat-icon *ngIf="!saving">save</mat-icon>
-          {{ saving ? 'Saving...' : 'Save Product' }}
+          <span>{{ saving ? 'Saving...' : 'Save Product' }}</span>
         </button>
       </div>
 
@@ -270,15 +272,18 @@ import { ToastService } from '../../../core/services/toast.service';
   `,
   styles: [`
     .modal-container {
-      padding: 0;
-      min-width: 500px;
-      max-width: 580px;
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      max-height: 92vh;
     }
     .modal-header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      padding: 20px 24px 16px;
+      align-items: center;
+      padding: 18px 24px;
+      flex-shrink: 0;
     }
     .header-left {
       display: flex;
@@ -288,11 +293,12 @@ import { ToastService } from '../../../core/services/toast.service';
     .header-icon {
       width: 44px;
       height: 44px;
-      background: linear-gradient(135deg, #0d47a1, #1565c0);
-      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
     .header-icon.edit {
       background: linear-gradient(135deg, #d97706, #f59e0b);
@@ -310,53 +316,56 @@ import { ToastService } from '../../../core/services/toast.service';
       color: #0f172a;
     }
     .header-subtitle {
-      margin: 2px 0 0 0;
-      font-size: 12px;
-      color: #94a3b8;
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: #64748b;
     }
     .btn-close {
-      color: #94a3b8;
-    }
-    .btn-close:hover {
-      color: #e53935;
-      background: #fef2f2;
+      color: #64748b;
     }
     .modal-body {
-      padding: 16px 24px 20px;
-      max-height: 70vh;
+      padding: 20px 24px;
       overflow-y: auto;
+      flex: 1;
     }
     .form-section {
-      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
     .section-header {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 8px;
     }
-    .section-icon {
-      font-size: 18px;
+    .section-mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      color: #2563eb;
     }
+    .section-mat-icon.emerald { color: #059669; }
+    .section-mat-icon.indigo { color: #4f46e5; }
     .section-title {
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 700;
       color: #0f172a;
     }
     .section-badge {
-      font-size: 10px;
-      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
       background: #f1f5f9;
       padding: 2px 10px;
-      border-radius: 12px;
+      border-radius: 999px;
       margin-left: auto;
     }
     .profit-badge {
       background: #ecfdf5;
-      color: #2e7d32;
+      color: #059669;
     }
     .section-divider {
-      margin: 16px 0;
+      margin: 18px 0;
     }
     .full-width {
       width: 100%;
@@ -364,183 +373,135 @@ import { ToastService } from '../../../core/services/toast.service';
     .form-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 14px;
     }
-    .highlight-field {
-      border-color: #1a237e;
+    .hinted-row {
+      margin-bottom: 4px;
     }
-    .image-preview {
-      text-align: center;
-      margin: 8px 0 16px;
+    .image-url-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
     }
-    .image-preview img {
-      max-height: 100px;
-      max-width: 200px;
-      border-radius: 8px;
+    .image-url-row .full-width {
+      flex: 1;
+    }
+    .image-thumb-box {
+      width: 58px;
+      height: 58px;
+      border-radius: 10px;
       border: 1px solid #e2e8f0;
       padding: 4px;
-      background: white;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
-    .preview-label {
-      display: block;
-      font-size: 12px;
-      color: #94a3b8;
-      margin-top: 4px;
+    .image-thumb-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 6px;
     }
     .pricing-guide {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       flex-wrap: wrap;
-      padding: 8px 12px;
+      padding: 10px 14px;
       background: #f8fafc;
-      border-radius: 6px;
-      margin-bottom: 4px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
     }
-    .guide-item {
+    .guide-pill {
       font-size: 12px;
-      font-weight: 500;
-      padding: 2px 6px;
-      border-radius: 4px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
     }
-    .guide-item.cost { color: #2e7d32; }
-    .guide-item.wholesale { color: #d97706; }
-    .guide-item.sell { color: #0d47a1; }
-    .guide-item.mrp { color: #e53935; }
+    .guide-pill.cost { background: #ecfdf5; color: #059669; }
+    .guide-pill.wholesale { background: #fffbeb; color: #d97706; }
+    .guide-pill.sell { background: #eff6ff; color: #2563eb; }
+    .guide-pill.mrp { background: #fef2f2; color: #dc2626; }
     .guide-arrow {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
       color: #94a3b8;
-      font-size: 12px;
-    }
-    .guide-hint {
-      display: block;
-      font-size: 11px;
-      color: #94a3b8;
-      margin-bottom: 12px;
     }
     .profit-card {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 12px 16px;
-      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
-      border-radius: 8px;
-      margin-top: 8px;
+      background: #ecfdf5;
+      border-radius: 10px;
       border: 1px solid #a7f3d0;
     }
-    .profit-left {
+    .profit-left,
+    .profit-right {
       display: flex;
       flex-direction: column;
-    }
-    .profit-label {
-      font-size: 12px;
-      color: #065f46;
-    }
-    .profit-amount {
-      font-size: 20px;
-      font-weight: 700;
-      color: #065f46;
     }
     .profit-right {
       text-align: right;
     }
-    .profit-percent {
-      font-size: 22px;
-      font-weight: 700;
+    .profit-label {
+      font-size: 12px;
       color: #065f46;
+      font-weight: 600;
+    }
+    .profit-amount,
+    .profit-percent {
+      font-size: 20px;
+      font-weight: 700;
+      color: #059669;
     }
     .checkbox-row {
       display: flex;
       gap: 24px;
-      padding: 8px 0;
+      flex-wrap: wrap;
+      padding-top: 4px;
     }
     .modal-footer {
       display: flex;
       justify-content: flex-end;
       gap: 10px;
-      padding: 14px 24px 20px;
-      border-top: 1px solid #e2e8f0;
+      padding: 14px 24px;
+      flex-shrink: 0;
     }
     .btn-cancel {
-      border-color: #e2e8f0 !important;
-      color: #64748b !important;
-    }
-    .btn-cancel:hover {
-      background: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      color: #475569 !important;
+      border-radius: 8px !important;
     }
     .btn-save {
-      background: #0d47a1 !important;
-      color: white !important;
-      border-radius: 8px;
-      padding: 0 24px;
-      height: 42px;
-      font-weight: 500;
-      min-width: 120px;
-    }
-    .btn-save:hover {
-      background: #072a5e !important;
-    }
-    .btn-save mat-icon {
-      margin-right: 6px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
+      color: #ffffff !important;
+      border-radius: 8px !important;
+      padding: 0 22px !important;
+      height: 40px;
+      font-weight: 600 !important;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .btn-save:disabled {
       opacity: 0.6;
     }
-    .btn-spinner {
-      display: inline-block;
-      margin-right: 8px;
-    }
-    .modal-body::-webkit-scrollbar {
-      width: 4px;
-    }
-    .modal-body::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 4px;
-    }
-    @media (max-width: 600px) {
-      .modal-container {
-        min-width: unset;
-        max-width: 100%;
-      }
-      .modal-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 12px;
-      }
-      .btn-close {
-        align-self: flex-end;
-        position: absolute;
-        top: 12px;
-        right: 12px;
-      }
-      .modal-body {
-        padding: 12px 16px 16px;
-      }
+    @media (max-width: 640px) {
       .form-row {
         grid-template-columns: 1fr;
-        gap: 8px;
       }
-      .checkbox-row {
+      .image-url-row {
         flex-direction: column;
-        gap: 8px;
       }
+      .modal-header,
+      .modal-body,
       .modal-footer {
-        flex-direction: column-reverse;
-      }
-      .modal-footer button {
-        width: 100%;
-        justify-content: center;
-      }
-      .pricing-guide {
-        font-size: 11px;
-        padding: 6px 10px;
-      }
-      .profit-card {
-        flex-direction: column;
-        text-align: center;
-        gap: 4px;
-      }
-      .profit-right {
-        text-align: center;
+        padding-left: 16px;
+        padding-right: 16px;
       }
     }
 
@@ -555,8 +516,21 @@ import { ToastService } from '../../../core/services/toast.service';
     :host-context(.dark-mode) .header-subtitle {
       color: #94a3b8;
     }
-    :host-context(.dark-mode) .modal-footer {
-      border-top-color: #334155;
+    :host-context(.dark-mode) .section-badge,
+    :host-context(.dark-mode) .pricing-guide,
+    :host-context(.dark-mode) .image-thumb-box {
+      background: #0f172a;
+      border-color: #334155;
+      color: #cbd5e1;
+    }
+    :host-context(.dark-mode) .profit-card {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    :host-context(.dark-mode) .profit-label,
+    :host-context(.dark-mode) .profit-amount,
+    :host-context(.dark-mode) .profit-percent {
+      color: #34d399;
     }
     :host-context(.dark-mode) .btn-cancel {
       border-color: #475569 !important;

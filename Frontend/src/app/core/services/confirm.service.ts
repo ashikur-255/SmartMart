@@ -10,6 +10,7 @@ export interface ConfirmOptions {
   message: string;
   confirmText?: string;
   cancelText?: string;
+  showCancel?: boolean;
   type?: 'info' | 'warning' | 'danger' | 'success';
 }
 
@@ -20,21 +21,18 @@ export class ConfirmService {
 
   constructor(private dialog: MatDialog) {}
 
-  /**
-   * Opens a confirmation dialog and returns a Promise
-   * @param options - Configuration options for the dialog
-   * @returns Promise<boolean> - true if confirmed, false if cancelled
-   */
   async ask(options: ConfirmOptions): Promise<boolean> {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '420px',
-      maxWidth: '90vw',
+      width: '430px',
+      maxWidth: '92vw',
       disableClose: true,
+      panelClass: ['swal-dialog-panel'],
       data: {
         title: options.title,
         message: options.message,
         confirmText: options.confirmText || 'Confirm',
         cancelText: options.cancelText || 'Cancel',
+        showCancel: options.showCancel !== false,
         type: options.type || 'info'
       }
     });
@@ -43,21 +41,26 @@ export class ConfirmService {
     return result === true;
   }
 
-  /**
-   * Shows a confirmation dialog as Observable
-   * @param options - Configuration options for the dialog
-   * @returns Observable<boolean>
-   */
+  async alert(options: Omit<ConfirmOptions, 'showCancel' | 'cancelText'>): Promise<void> {
+    await this.ask({
+      ...options,
+      confirmText: options.confirmText || 'OK',
+      showCancel: false
+    });
+  }
+
   confirm(options: ConfirmOptions): Observable<boolean> {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '420px',
-      maxWidth: '90vw',
+      width: '430px',
+      maxWidth: '92vw',
       disableClose: true,
+      panelClass: ['swal-dialog-panel'],
       data: {
         title: options.title,
         message: options.message,
         confirmText: options.confirmText || 'Confirm',
         cancelText: options.cancelText || 'Cancel',
+        showCancel: options.showCancel !== false,
         type: options.type || 'info'
       }
     });

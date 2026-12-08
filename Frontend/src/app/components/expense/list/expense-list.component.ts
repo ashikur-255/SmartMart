@@ -17,6 +17,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { ExpenseService } from '../../../core/services/sale-expense.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { ExportService } from '../../../core/services/export.service';
 
 const PAYMENT_LABELS: Record<number, string> = {
@@ -65,6 +66,7 @@ export class ExpenseListComponent implements OnInit {
   constructor(
     private expenseSvc: ExpenseService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     private fb: FormBuilder,
     private exportService: ExportService
   ) {
@@ -218,19 +220,26 @@ export class ExpenseListComponent implements OnInit {
     });
   }
 
-  delete(e: any): void {
-    if (!confirm(`Delete "${e.title}"?`)) return;
+  async delete(e: any): Promise<void> {
+    const ok = await this.confirmService.ask({
+      title: 'Delete Expense?',
+      message: `Are you sure you want to delete "${e.title}"?`,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      type: 'danger'
+    });
+    if (!ok) return;
     this.expenseSvc.delete(e.expenseId).subscribe({
       next: r => {
         if (r.success) {
-          this.toast.success('Deleted successfully.');
+          this.toast.success('Expense deleted successfully.');
           this.load();
         } else {
           this.toast.error(r.message);
         }
       },
       error: () => {
-        this.toast.error('Failed to delete.');
+        this.toast.error('Failed to delete expense.');
       }
     });
   }

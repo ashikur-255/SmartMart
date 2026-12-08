@@ -210,8 +210,9 @@
 .reset-btn {
   border-color: #e2e8f0 !important;
   color: #64748b !important;
-  height: 48px;
+  height: 44px;
   padding: 0 20px;
+  border-radius: 10px !important;
 }
 
 .reset-btn:hover {

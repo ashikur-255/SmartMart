@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { ApiService } from './api.service';
+import { ToastService } from './toast.service';
 import { ApiResponse } from '../../models/auth.model';
 import { Customer, Category } from '../../models/master.model';
 import { ProductSearch } from '../../models/product.model';
@@ -11,7 +12,7 @@ import { CartItem, CreateSale, Sale, SalePayment } from '../../models/sale.model
 @Injectable({ providedIn: 'root' })
 export class PosService {
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private toast: ToastService) {}
 
   // ═══════════════════════════════════════════════════════════
   //  PRODUCT
@@ -242,7 +243,7 @@ export class PosService {
     const html = this.generateInvoiceHTML(sale);
     const win = window.open('', '_blank', 'width=380,height=600');
     if (!win) {
-      alert('Please allow popups for printing.');
+      this.toast.warning('Please allow popups for printing.');
       return;
     }
     win.document.write(html);

@@ -16,6 +16,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatChipsModule } from '@angular/material/chips';
 import { ProductService } from '../../../core/services/product.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { ExportService } from '../../../core/services/export.service';
 import { Product } from '../../../models/product.model';
 import { ProductFormComponent } from '../form/product-form.component';
@@ -47,6 +48,7 @@ export class ProductListComponent implements OnInit {
   constructor(
     private productSvc: ProductService,
     private toast: ToastService,
+    private confirmService: ConfirmService,
     private dialog: MatDialog,
     private exportService: ExportService,
     private route: ActivatedRoute,
@@ -69,7 +71,6 @@ export class ProductListComponent implements OnInit {
         this.allProducts = r.success ? r.data : [];
         this.buildSupplierList();
         this.filterData();
-        this.toast.success(`Loaded ${this.allProducts.length} products.`);
       },
       error: () => { 
         this.loading = false; 
@@ -118,24 +119,32 @@ export class ProductListComponent implements OnInit {
 
   openForm(product?: Product): void {
     const ref = this.dialog.open(ProductFormComponent, {
-      width: 'min(92vw, 900px)',
+      width: 'min(94vw, 800px)',
       maxHeight: '92vh',
       disableClose: true,
       panelClass: 'product-form-dialog',
       data: { product }
     });
-    ref.afterClosed().subscribe(saved => { 
-      if (saved) this.load(); 
+    ref.afterClosed().subscribe(saved => {
+      if (saved) this.load();
     });
   }
 
-  delete(p: Product): void {
-    if (!confirm(`Delete "${p.productName}"?`)) return;
+  async delete(p: Product): Promise<void> {
+    const confirmed = await this.confirmService.ask({
+      title: 'Delete Product?',
+      message: `Are you sure you want to delete "${p.productName}"?`,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      type: 'danger'
+    });
+    if (!confirmed) return;
+
     this.productSvc.delete(p.productId).subscribe({
       next: r => {
-        if (r.success) { 
-          this.toast.success('Product deleted successfully.'); 
-          this.load(); 
+        if (r.success) {
+          this.toast.success('Product deleted successfully.');
+          this.load();
         } else {
           this.toast.error(r.message || 'Delete failed.');
         }
