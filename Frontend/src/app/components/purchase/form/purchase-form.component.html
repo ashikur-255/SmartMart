@@ -34,21 +34,55 @@
             <mat-icon>local_shipping</mat-icon>
             <span class="section-title">Supplier</span>
           </div>
-          <span class="required-badge">Required</span>
+          <span class="required-badge" [class.selected]="supplierId > 0">
+            {{ supplierId > 0 ? 'Selected' : 'Required' }}
+          </span>
         </div>
 
         <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-          <mat-label>Select Supplier</mat-label>
-          <mat-select [(value)]="supplierId">
-            <mat-option [value]="0">-- Select Supplier --</mat-option>
-            <mat-option *ngFor="let s of suppliers" [value]="s.supplierId">
-              {{ s.supplierName }}
-              <span *ngIf="s.currentDue > 0" class="due-badge">
-                (Due: ৳{{ s.currentDue | number:'1.0-0' }})
-              </span>
+          <mat-label>Search &amp; Select Supplier</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input matInput
+                 [(ngModel)]="supplierSearch"
+                 (ngModelChange)="onSupplierSearchChange($event)"
+                 [matAutocomplete]="supplierAuto"
+                 placeholder="Type supplier name, phone, or address...">
+          <button mat-icon-button matSuffix
+                  *ngIf="supplierSearch"
+                  type="button"
+                  aria-label="Clear supplier"
+                  (click)="clearSupplier()">
+            <mat-icon>close</mat-icon>
+          </button>
+          <mat-autocomplete #supplierAuto="matAutocomplete"
+                            [displayWith]="displaySupplier"
+                            (optionSelected)="onSupplierSelected($event.option.value)">
+            <mat-option *ngFor="let s of filteredSuppliers" [value]="s">
+              <div class="ac-option">
+                <div class="ac-main">
+                  <span class="ac-name">{{ s.supplierName }}</span>
+                  <span class="ac-sub" *ngIf="s.phone || s.address">
+                    {{ s.phone || s.address }}
+                  </span>
+                </div>
+                <span *ngIf="s.currentDue > 0" class="ac-badge due">
+                  Due: ৳{{ s.currentDue | number:'1.0-0' }}
+                </span>
+              </div>
             </mat-option>
-          </mat-select>
+            <mat-option *ngIf="!loadingSuppliers && filteredSuppliers.length === 0" disabled>
+              No matching suppliers found
+            </mat-option>
+          </mat-autocomplete>
         </mat-form-field>
+
+        <div *ngIf="selectedSupplier" class="selected-meta-bar">
+          <span><mat-icon>verified</mat-icon> {{ selectedSupplier.supplierName }}</span>
+          <span *ngIf="selectedSupplier.phone"><mat-icon>phone</mat-icon> {{ selectedSupplier.phone }}</span>
+          <span *ngIf="selectedSupplier.currentDue > 0" class="meta-due">
+            Current Due: ৳{{ selectedSupplier.currentDue | number:'1.0-0' }}
+          </span>
+        </div>
 
         <div *ngIf="loadingSuppliers" class="loader-inline">
           <mat-spinner diameter="18"></mat-spinner>
@@ -70,23 +104,54 @@
 
         <div class="add-item-grid">
           <mat-form-field appearance="outline" class="prod-field" subscriptSizing="dynamic">
-            <mat-label>Product *</mat-label>
-            <mat-select [(value)]="selectedProductId" (valueChange)="onProductChange()">
-              <mat-option [value]="0">-- Select Product --</mat-option>
-              <mat-option *ngFor="let p of products" [value]="p.productId">
-                {{ p.productName }} (Stock: {{ p.currentStockQty || 0 }})
+            <mat-label>Search Product *</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput
+                   [(ngModel)]="productSearch"
+                   (ngModelChange)="onProductSearchChange($event)"
+                   [matAutocomplete]="productAuto"
+                   placeholder="Type product name, barcode, or category...">
+            <button mat-icon-button matSuffix
+                    *ngIf="productSearch"
+                    type="button"
+                    aria-label="Clear product"
+                    (click)="clearProduct()">
+              <mat-icon>close</mat-icon>
+            </button>
+            <mat-autocomplete #productAuto="matAutocomplete"
+                              [displayWith]="displayProduct"
+                              (optionSelected)="onProductSelected($event.option.value)">
+              <mat-option *ngFor="let p of filteredProducts" [value]="p">
+                <div class="ac-option">
+                  <div class="ac-main">
+                    <span class="ac-name">{{ p.productName }}</span>
+                    <span class="ac-sub">
+                      {{ p.categoryName || 'General' }}
+                      <ng-container *ngIf="p.barcode"> · {{ p.barcode }}</ng-container>
+                      · Cost: ৳{{ (p.costPrice || 0) | number:'1.0-0' }}
+                    </span>
+                  </div>
+                  <div class="ac-right">
+                    <span class="ac-badge" [class.added]="isInCart(p.productId)">
+                      {{ isInCart(p.productId) ? 'Added' : ('Stock: ' + (p.currentStockQty || 0)) }}
+                    </span>
+                  </div>
+                </div>
               </mat-option>
-            </mat-select>
+              <mat-option *ngIf="!loadingProducts && filteredProducts.length === 0" disabled>
+                No matching products found
+              </mat-option>
+            </mat-autocomplete>
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="qty-field" subscriptSizing="dynamic">
             <mat-label>Qty *</mat-label>
-            <input matInput type="number" [(ngModel)]="newQty" min="1">
+            <input matInput type="number" [(ngModel)]="newQty" (keyup.enter)="addItem()" min="1">
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="cost-field" subscriptSizing="dynamic">
             <mat-label>Unit Cost *</mat-label>
-            <input matInput type="number" [(ngModel)]="newCost" min="0" step="0.01">
+            <input matInput type="number" [(ngModel)]="newCost" (keyup.enter)="addItem()" min="0" step="0.01">
             <span matPrefix>৳&nbsp;</span>
           </mat-form-field>
 

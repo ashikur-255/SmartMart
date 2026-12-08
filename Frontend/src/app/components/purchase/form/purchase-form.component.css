@@ -385,6 +385,99 @@
 :host-context(.dark-mode) .sum-row.grand { background: rgba(99, 102, 241, 0.18); color: #e0e7ff; }
 :host-context(.dark-mode) .empty-icon { background: #0f172a; }
 
+.required-badge.selected {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.selected-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.selected-meta-bar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.selected-meta-bar mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: #4f46e5;
+}
+
+.meta-due {
+  color: #dc2626;
+}
+
+.ac-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 0;
+}
+
+.ac-main {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.ac-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.ac-sub {
+  font-size: 11.5px;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ac-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.ac-badge.due {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.ac-badge.added {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+:host-context(.dark-mode) .selected-meta-bar {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
 @media (max-width: 1024px) {
   .purchase-layout { grid-template-columns: 1fr; }
   .summary-card { position: static; }

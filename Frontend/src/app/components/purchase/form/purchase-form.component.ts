@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatTableModule, MatTable } from '@angular/material/table';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
@@ -37,7 +38,7 @@ interface PurchaseItem {
   imports: [
     CommonModule, FormsModule,
     MatCardModule, MatButtonModule, MatIconModule,
-    MatFormFieldModule, MatInputModule, MatSelectModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatAutocompleteModule,
     MatTableModule, MatCheckboxModule, MatDividerModule,
     MatProgressSpinnerModule, MatTooltipModule
   ],
@@ -56,6 +57,8 @@ export class PurchaseFormComponent implements OnInit {
 
   // ─── Form Fields ────────────────────────────────────────
   supplierId = 0;
+  selectedSupplier: any = null;
+  supplierSearch = '';
   discountAmount = 0;
   paidAmount = 0;
 
@@ -63,6 +66,7 @@ export class PurchaseFormComponent implements OnInit {
 
   // ─── New Item Input ────────────────────────────────────
   selectedProductId = 0;
+  productSearch = '';
   newQty = 1;
   newCost = 0;
   newExpiry = '';
@@ -119,6 +123,97 @@ export class PurchaseFormComponent implements OnInit {
         this.toast.error('Error loading products.');
       }
     });
+  }
+
+  // ─── Dynamic Supplier & Product Filtering ──────────────
+  get filteredSuppliers(): any[] {
+    const q = (typeof this.supplierSearch === 'string' ? this.supplierSearch : this.selectedSupplier?.supplierName || '')
+      .trim()
+      .toLowerCase();
+    if (!q || (this.selectedSupplier && q === (this.selectedSupplier.supplierName || '').toLowerCase())) {
+      return this.suppliers;
+    }
+    return this.suppliers.filter(s =>
+      (s.supplierName || '').toLowerCase().includes(q) ||
+      (s.phone || '').toLowerCase().includes(q) ||
+      (s.email || '').toLowerCase().includes(q) ||
+      (s.address || '').toLowerCase().includes(q)
+    );
+  }
+
+  get filteredProducts(): any[] {
+    const selected = this.selectedProduct;
+    const q = (typeof this.productSearch === 'string' ? this.productSearch : selected?.productName || '')
+      .trim()
+      .toLowerCase();
+    if (!q || (selected && q === (selected.productName || '').toLowerCase())) {
+      return this.products;
+    }
+    return this.products.filter(p =>
+      (p.productName || '').toLowerCase().includes(q) ||
+      (p.barcode || '').toLowerCase().includes(q) ||
+      (p.categoryName || '').toLowerCase().includes(q) ||
+      (p.brandName || '').toLowerCase().includes(q)
+    );
+  }
+
+  displaySupplier = (val: any): string => {
+    if (!val) return '';
+    return typeof val === 'string' ? val : (val.supplierName || '');
+  };
+
+  displayProduct = (val: any): string => {
+    if (!val) return '';
+    return typeof val === 'string' ? val : (val.productName || '');
+  };
+
+  onSupplierSearchChange(val: any): void {
+    if (typeof val !== 'string') return;
+    if (this.selectedSupplier && val.trim().toLowerCase() !== (this.selectedSupplier.supplierName || '').trim().toLowerCase()) {
+      this.supplierId = 0;
+      this.selectedSupplier = null;
+    }
+  }
+
+  onSupplierSelected(s: any): void {
+    if (!s) return;
+    this.supplierId = s.supplierId;
+    this.selectedSupplier = s;
+    this.supplierSearch = s.supplierName || '';
+  }
+
+  clearSupplier(): void {
+    this.supplierId = 0;
+    this.selectedSupplier = null;
+    this.supplierSearch = '';
+  }
+
+  onProductSearchChange(val: any): void {
+    if (typeof val !== 'string') return;
+    const selected = this.selectedProduct;
+    if (selected && val.trim().toLowerCase() !== (selected.productName || '').trim().toLowerCase()) {
+      this.selectedProductId = 0;
+      this.newCost = 0;
+    }
+  }
+
+  onProductSelected(p: any): void {
+    if (!p) return;
+    this.selectedProductId = p.productId;
+    this.productSearch = p.productName || '';
+    this.onProductChange();
+  }
+
+  clearProduct(): void {
+    this.selectedProductId = 0;
+    this.productSearch = '';
+    this.newQty = 1;
+    this.newCost = 0;
+    this.newExpiry = this.today;
+  }
+
+  isInCart(productId: number): boolean {
+    return this.items.some(i => i.productId === productId);
   }
 
   // ─── Selected Product ──────────────────────────────────
@@ -190,10 +285,7 @@ export class PurchaseFormComponent implements OnInit {
 
     this.toast.success(`${p.productName} added to purchase.`);
 
-    this.selectedProductId = 0;
-    this.newQty = 1;
-    this.newCost = 0;
-    this.newExpiry = this.today;
+    this.clearProduct();
   }
 
   // ─── Remove Item ────────────────────────────────────────
