@@ -159,20 +159,53 @@
   color: #64748b;
 }
 
-.add-item-grid {
-  display: grid;
-  grid-template-columns: 2fr 95px 120px auto auto;
-  gap: 12px;
+.add-item-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.item-inputs-row {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 12px;
+}
+
+.qty-field {
+  flex: 1 1 115px;
+  max-width: 150px;
+}
+
+.cost-field {
+  flex: 1 1 140px;
+  max-width: 190px;
+}
+
+.exp-field {
+  flex: 1 1 175px;
+}
+
+.product-meta {
+  margin-top: 0;
+  justify-content: flex-start;
+}
+
+.meta-total {
+  margin-left: auto;
+  color: #4f46e5;
+  font-weight: 700;
 }
 
 .btn-add {
   height: 52px;
-  padding: 0 20px !important;
+  padding: 0 22px !important;
+  margin-left: auto;
   border-radius: 10px !important;
   font-weight: 600 !important;
   background: linear-gradient(135deg, #4f46e5, #6366f1) !important;
   color: #ffffff !important;
+  white-space: nowrap;
 }
 
 .btn-add ::ng-deep .mdc-button__label,
@@ -478,11 +511,23 @@
   color: #e2e8f0;
 }
 
+:host-context(.dark-mode) .meta-total {
+  color: #a5b4fc;
+}
+
 @media (max-width: 1024px) {
   .purchase-layout { grid-template-columns: 1fr; }
   .summary-card { position: static; }
-  .add-item-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) {
-  .add-item-grid { grid-template-columns: 1fr; }
+  .qty-field,
+  .cost-field,
+  .exp-field {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .btn-add {
+    width: 100%;
+    margin-left: 0;
+  }
 }

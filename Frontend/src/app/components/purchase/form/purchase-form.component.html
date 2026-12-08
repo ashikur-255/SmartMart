@@ -102,9 +102,10 @@
           </span>
         </div>
 
-        <div class="add-item-grid">
-          <mat-form-field appearance="outline" class="prod-field" subscriptSizing="dynamic">
-            <mat-label>Search Product *</mat-label>
+        <div class="add-item-stack">
+          <!-- Row 1: Full-width Dynamic Product Search -->
+          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+            <mat-label>Search &amp; Select Product *</mat-label>
             <mat-icon matPrefix>search</mat-icon>
             <input matInput
                    [(ngModel)]="productSearch"
@@ -144,26 +145,40 @@
             </mat-autocomplete>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="qty-field" subscriptSizing="dynamic">
-            <mat-label>Qty *</mat-label>
-            <input matInput type="number" [(ngModel)]="newQty" (keyup.enter)="addItem()" min="1">
-          </mat-form-field>
+          <!-- Selected Product Quick Preview -->
+          <div *ngIf="selectedProduct" class="selected-meta-bar product-meta">
+            <span><mat-icon>category</mat-icon> {{ selectedProduct.categoryName || 'General' }}</span>
+            <span><mat-icon>inventory</mat-icon> Stock: {{ selectedProduct.currentStockQty || 0 }}</span>
+            <span><mat-icon>sell</mat-icon> Last Cost: ৳{{ (selectedProduct.costPrice || 0) | number:'1.0-2' }}</span>
+            <span class="meta-total">
+              Line Preview: ৳{{ ((newQty || 0) * (newCost || 0)) | number:'1.2-2' }}
+            </span>
+          </div>
 
-          <mat-form-field appearance="outline" class="cost-field" subscriptSizing="dynamic">
-            <mat-label>Unit Cost *</mat-label>
-            <input matInput type="number" [(ngModel)]="newCost" (keyup.enter)="addItem()" min="0" step="0.01">
-            <span matPrefix>৳&nbsp;</span>
-          </mat-form-field>
+          <!-- Row 2: Qty, Unit Cost, Optional Expiry, Add Button -->
+          <div class="item-inputs-row">
+            <mat-form-field appearance="outline" class="qty-field" subscriptSizing="dynamic">
+              <mat-label>Quantity *</mat-label>
+              <input matInput type="number" [(ngModel)]="newQty" (keyup.enter)="addItem()" min="1">
+            </mat-form-field>
 
-          <mat-form-field appearance="outline" class="exp-field" *ngIf="selectedProduct?.hasExpiry" subscriptSizing="dynamic">
-            <mat-label>Expiry Date *</mat-label>
-            <input matInput type="date" [(ngModel)]="newExpiry" [min]="today">
-          </mat-form-field>
+            <mat-form-field appearance="outline" class="cost-field" subscriptSizing="dynamic">
+              <mat-label>Unit Cost *</mat-label>
+              <span matTextPrefix>৳&nbsp;</span>
+              <input matInput type="number" [(ngModel)]="newCost" (keyup.enter)="addItem()" min="0" step="0.01">
+            </mat-form-field>
 
-          <button mat-raised-button class="btn-add" (click)="addItem()"
-                  [disabled]="!selectedProductId || !newQty || !newCost">
-            <mat-icon>add</mat-icon> Add
-          </button>
+            <mat-form-field appearance="outline" class="exp-field" *ngIf="selectedProduct?.hasExpiry" subscriptSizing="dynamic">
+              <mat-label>Expiry Date *</mat-label>
+              <input matInput type="date" [(ngModel)]="newExpiry" [min]="today">
+            </mat-form-field>
+
+            <button mat-raised-button class="btn-add" (click)="addItem()"
+                    [disabled]="!selectedProductId || !newQty || !newCost">
+              <mat-icon>add_shopping_cart</mat-icon>
+              Add to Order
+            </button>
+          </div>
         </div>
 
         <div *ngIf="loadingProducts" class="loader-inline">
@@ -258,8 +273,8 @@
 
         <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>Discount Amount</mat-label>
+          <span matTextPrefix>৳&nbsp;</span>
           <input matInput type="number" [(ngModel)]="discountAmount" min="0" [max]="subTotal" step="0.01" (change)="clampDiscount()">
-          <span matPrefix>৳&nbsp;</span>
         </mat-form-field>
 
         <div class="sum-row grand">
@@ -269,8 +284,8 @@
 
         <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>Paid Amount</mat-label>
+          <span matTextPrefix>৳&nbsp;</span>
           <input matInput type="number" [(ngModel)]="paidAmount" min="0" [max]="grandTotal" step="0.01" (change)="validatePaid()">
-          <span matPrefix>৳&nbsp;</span>
         </mat-form-field>
 
         <div class="quick-pay-row">
