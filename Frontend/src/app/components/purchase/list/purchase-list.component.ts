@@ -170,41 +170,50 @@ import { SupplierPaymentModalComponent } from './supplier-payment-modal.componen
 
             <ng-container matColumnDef="purchaseNo">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Purchase #</th>
-              <td mat-cell *matCellDef="let p" (click)="viewPurchase(p.purchaseId)" class="clickable">
-                <span class="purchase-id">{{ p.purchaseNo }}</span>
+              <td mat-cell *matCellDef="let p">
+                <button type="button" class="purchase-link" (click)="viewPurchase(p.purchaseId)">
+                  {{ p.purchaseNo }}
+                </button>
               </td>
             </ng-container>
 
             <ng-container matColumnDef="supplierName">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Supplier</th>
               <td mat-cell *matCellDef="let p">
-                <span class="supplier-name">{{ p.supplierName }}</span>
+                <div class="supplier-cell">
+                  <mat-icon class="cell-icon">storefront</mat-icon>
+                  <span class="supplier-name">{{ p.supplierName }}</span>
+                </div>
               </td>
             </ng-container>
 
             <ng-container matColumnDef="purchaseDate">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Date</th>
               <td mat-cell *matCellDef="let p">
-                <span class="date-cell">{{ p.purchaseDate | date:'dd MMM yyyy' }}</span>
+                <span class="date-cell">
+                  <mat-icon class="cell-icon">calendar_today</mat-icon>
+                  {{ p.purchaseDate | date:'dd MMM yyyy' }}
+                </span>
               </td>
             </ng-container>
 
             <ng-container matColumnDef="grandTotal">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>Total</th>
-              <td mat-cell *matCellDef="let p" class="total-amount">৳{{ p.grandTotal | number:'1.0-0' }}</td>
+              <th mat-header-cell *matHeaderCellDef mat-sort-header class="num-col">Total</th>
+              <td mat-cell *matCellDef="let p" class="num-col total-amount">৳{{ p.grandTotal | number:'1.0-0' }}</td>
             </ng-container>
 
             <ng-container matColumnDef="paidAmount">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>Paid</th>
-              <td mat-cell *matCellDef="let p">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header class="num-col">Paid</th>
+              <td mat-cell *matCellDef="let p" class="num-col">
                 <span class="paid-amount">৳{{ getPaidAmount(p) | number:'1.0-0' }}</span>
               </td>
             </ng-container>
 
             <ng-container matColumnDef="dueAmount">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>Due</th>
-              <td mat-cell *matCellDef="let p">
-                <span class="badge-pill" [class.badge-due]="p.dueAmount > 0" [class.badge-clear]="!p.dueAmount || p.dueAmount <= 0">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header class="num-col">Due</th>
+              <td mat-cell *matCellDef="let p" class="num-col">
+                <span *ngIf="p.status === 3" class="badge-pill badge-muted">—</span>
+                <span *ngIf="p.status !== 3" class="badge-pill" [class.badge-due]="p.dueAmount > 0" [class.badge-clear]="!p.dueAmount || p.dueAmount <= 0">
                   {{ p.dueAmount > 0 ? ('৳' + (p.dueAmount | number:'1.0-0')) : 'Paid (৳0)' }}
                 </span>
               </td>
@@ -221,8 +230,8 @@ import { SupplierPaymentModalComponent } from './supplier-payment-modal.componen
             </ng-container>
 
             <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef>Actions</th>
-              <td mat-cell *matCellDef="let p">
+              <th mat-header-cell *matHeaderCellDef class="actions-col">Actions</th>
+              <td mat-cell *matCellDef="let p" class="actions-col">
                 <div class="action-buttons">
                   <button mat-icon-button class="act-view" matTooltip="View Details" (click)="viewPurchase(p.purchaseId)">
                     <mat-icon>visibility</mat-icon>
@@ -240,8 +249,8 @@ import { SupplierPaymentModalComponent } from './supplier-payment-modal.componen
               </td>
             </ng-container>
 
-            <mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></mat-header-row>
-            <mat-row *matRowDef="let row; columns: displayedColumns" class="table-row"></mat-row>
+            <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns" class="table-row" [class.cancelled-row]="row.status === 3"></tr>
 
             <tr class="mat-row" *matNoDataRow>
               <td class="mat-cell" [attr.colspan]="displayedColumns.length">
@@ -364,37 +373,52 @@ import { SupplierPaymentModalComponent } from './supplier-payment-modal.componen
     }
     .table-toolbar strong { color: #0f172a; }
     .table-wrap { overflow-x: auto; }
-    .purchase-table { width: 100%; min-width: 920px; background: transparent; }
-    .purchase-table .mat-mdc-header-row { background: #f8fafc; }
+    .purchase-table { width: 100%; min-width: 920px; border-collapse: collapse; background: transparent; }
+    .purchase-table .mat-mdc-header-row { background: #f8fafc; height: 48px; }
     .purchase-table .mat-mdc-header-cell {
       font-weight: 700 !important; font-size: 12px !important; text-transform: uppercase;
-      letter-spacing: 0.4px; color: #475569 !important;
+      letter-spacing: 0.4px; color: #475569 !important; padding: 12px 16px !important;
+      border-bottom: 1px solid #e2e8f0 !important; white-space: nowrap;
+    }
+    .purchase-table .mat-mdc-cell {
+      padding: 13px 16px !important; font-size: 14px; border-bottom: 1px solid #f1f5f9 !important;
+      vertical-align: middle;
     }
     .table-row:hover { background-color: #f8fafc !important; }
-    .clickable { cursor: pointer; }
-    .purchase-id { font-family: 'Cascadia Code', monospace; font-weight: 700; color: #4f46e5; }
+    .cancelled-row { opacity: 0.68; }
+    .purchase-link {
+      background: none; border: none; padding: 0; cursor: pointer;
+      font-family: 'Cascadia Code', monospace; font-weight: 700; font-size: 14px; color: #4f46e5;
+    }
+    .purchase-link:hover { text-decoration: underline; }
+    .supplier-cell, .date-cell { display: inline-flex; align-items: center; gap: 7px; }
+    .cell-icon { font-size: 16px; width: 16px; height: 16px; color: #94a3b8; flex-shrink: 0; }
     .supplier-name { font-weight: 600; color: #0f172a; }
-    .date-cell { color: #64748b; font-size: 13px; }
+    .date-cell { color: #64748b; font-size: 13px; white-space: nowrap; }
+    .num-col { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .purchase-table .mat-mdc-header-cell.num-col ::ng-deep .mat-sort-header-container { justify-content: flex-end; }
     .total-amount { font-weight: 700; color: #0f172a; }
     .paid-amount { font-weight: 600; color: #16a34a; }
 
     .badge-pill {
       display: inline-flex; align-items: center; padding: 4px 10px;
-      border-radius: 999px; font-size: 12px; font-weight: 700;
+      border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap;
     }
     .badge-due { background: #ffe4e6; color: #be123c; }
     .badge-clear { background: #dcfce7; color: #15803d; }
+    .badge-muted { background: #f1f5f9; color: #64748b; }
 
     .status-badge {
       display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
-      border-radius: 999px; font-size: 12px; font-weight: 600;
+      border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
     }
     .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .status-badge.pending { background: #fef3c7; color: #b45309; }
     .status-badge.received { background: #dcfce7; color: #15803d; }
     .status-badge.cancelled { background: #fee2e2; color: #b91c1c; }
 
-    .action-buttons { display: flex; align-items: center; gap: 4px; }
+    .actions-col { text-align: right !important; white-space: nowrap; }
+    .action-buttons { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
     .act-view { color: #2563eb !important; }
     .act-history { color: #7c3aed !important; }
     .act-cancel { color: #dc2626 !important; }
@@ -433,7 +457,10 @@ import { SupplierPaymentModalComponent } from './supplier-payment-modal.componen
     :host-context(.dark-mode) .table-toolbar,
     :host-context(.dark-mode) .no-data p { color: #94a3b8 !important; }
     :host-context(.dark-mode) .purchase-table .mat-mdc-header-row { background: #0f172a !important; }
-    :host-context(.dark-mode) .purchase-table .mat-mdc-header-cell { color: #cbd5e1 !important; }
+    :host-context(.dark-mode) .purchase-table .mat-mdc-header-cell { color: #cbd5e1 !important; border-bottom-color: #334155 !important; }
+    :host-context(.dark-mode) .purchase-table .mat-mdc-cell { border-bottom-color: #334155 !important; color: #e2e8f0; }
+    :host-context(.dark-mode) .purchase-link { color: #818cf8; }
+    :host-context(.dark-mode) .badge-muted { background: #0f172a; color: #94a3b8; }
     :host-context(.dark-mode) .table-row:hover { background-color: rgba(255, 255, 255, 0.04) !important; }
     :host-context(.dark-mode) .pill-btn { background: #0f172a; border-color: #334155; color: #cbd5e1; }
     :host-context(.dark-mode) .pill-btn.active { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
