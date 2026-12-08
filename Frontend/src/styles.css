@@ -176,3 +176,205 @@ table { width: 100%; }
     width: 100% !important;
   }
 }
+
+/* ═══════════════════════════════════════════════
+   GLOBAL DAY / NIGHT MODE SYSTEM
+   ═══════════════════════════════════════════════ */
+body.dark-mode,
+html.dark-mode {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+  color-scheme: dark;
+}
+
+body.dark-mode ::-webkit-scrollbar-track { background: #1e293b; }
+body.dark-mode ::-webkit-scrollbar-thumb { background: #475569; }
+
+body.dark-mode .page-wrapper {
+  background: #0f172a !important;
+  color: #e2e8f0;
+}
+
+body.dark-mode .analytics-container,
+body.dark-mode .kpi-container,
+body.dark-mode .audit-container,
+body.dark-mode .report-container {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .card,
+body.dark-mode .mat-mdc-card,
+body.dark-mode .analytics-container .page-header,
+body.dark-mode .analytics-container .summary-card,
+body.dark-mode .analytics-container .chart-card,
+body.dark-mode .analytics-container .loading-state,
+body.dark-mode .kpi-container .page-header,
+body.dark-mode .kpi-container .summary-card,
+body.dark-mode .kpi-container .chart-card,
+body.dark-mode .kpi-container .loading-state,
+body.dark-mode .audit-container .page-header,
+body.dark-mode .audit-container .stat-card,
+body.dark-mode .audit-container .filter-bar,
+body.dark-mode .audit-container .table-wrap,
+body.dark-mode .modal-container {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+body.dark-mode .analytics-container h1,
+body.dark-mode .analytics-container h2,
+body.dark-mode .analytics-container h3,
+body.dark-mode .analytics-container .card-value,
+body.dark-mode .kpi-container h1,
+body.dark-mode .kpi-container h2,
+body.dark-mode .kpi-container h3,
+body.dark-mode .kpi-container .card-value,
+body.dark-mode .audit-container h1,
+body.dark-mode .audit-container h2,
+body.dark-mode .audit-container h3,
+body.dark-mode .modal-container h2,
+body.dark-mode .modal-container h3 {
+  color: #f8fafc !important;
+}
+
+body.dark-mode .analytics-container .subtitle,
+body.dark-mode .analytics-container .card-label,
+body.dark-mode .kpi-container .subtitle,
+body.dark-mode .kpi-container .card-label,
+body.dark-mode .audit-container .subtitle,
+body.dark-mode .modal-container .header-subtitle,
+body.dark-mode .modal-container .info-label {
+  color: #94a3b8 !important;
+}
+
+body.dark-mode .kpi-container .kpi-item,
+body.dark-mode .modal-container .purchase-info-card,
+body.dark-mode .modal-container .due-highlight-card,
+body.dark-mode .modal-container .history-item {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+/* Global Dialogs & Overlays (CDK Attached to Body) */
+body.dark-mode .mat-mdc-dialog-surface,
+body.dark-mode .product-form-dialog .mat-mdc-dialog-surface,
+body.dark-mode .mat-mdc-menu-panel,
+body.dark-mode .mat-mdc-select-panel,
+body.dark-mode .mat-mdc-autocomplete-panel,
+body.dark-mode .mat-datepicker-content,
+body.dark-mode .mat-calendar {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #334155;
+}
+
+body.dark-mode .mat-mdc-dialog-title,
+body.dark-mode .product-form-dialog .mat-mdc-dialog-title,
+body.dark-mode .mat-mdc-dialog-content,
+body.dark-mode .mat-mdc-menu-item,
+body.dark-mode .mat-mdc-option,
+body.dark-mode .mat-calendar-body-cell-content,
+body.dark-mode .mat-calendar-table-header {
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .mat-mdc-option:hover:not(.mdc-list-item--disabled),
+body.dark-mode .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled),
+body.dark-mode .mat-mdc-menu-item:hover {
+  background: rgba(59, 130, 246, 0.16) !important;
+}
+
+body.dark-mode .mat-divider {
+  border-top-color: #334155 !important;
+}
+
+/* Global Material Tables & Paginators */
+body.dark-mode .mat-mdc-table {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .mat-mdc-header-row {
+  background: #0f172a !important;
+}
+
+body.dark-mode .mat-mdc-header-cell {
+  color: #cbd5e1 !important;
+  border-bottom-color: #334155 !important;
+}
+
+body.dark-mode .mat-mdc-cell {
+  color: #e2e8f0 !important;
+  border-bottom-color: #334155 !important;
+}
+
+body.dark-mode .mat-mdc-row:hover {
+  background: rgba(148, 163, 184, 0.08) !important;
+}
+
+body.dark-mode .mat-mdc-paginator {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+  border-top: 1px solid #334155;
+}
+
+body.dark-mode .mat-mdc-paginator-icon {
+  fill: #cbd5e1 !important;
+}
+
+/* Global Form Fields & Inputs */
+body.dark-mode .mat-mdc-form-field .mdc-notched-outline__leading,
+body.dark-mode .mat-mdc-form-field .mdc-notched-outline__notch,
+body.dark-mode .mat-mdc-form-field .mdc-notched-outline__trailing {
+  border-color: #475569 !important;
+}
+
+body.dark-mode .mat-mdc-form-field.mat-focused .mdc-notched-outline__leading,
+body.dark-mode .mat-mdc-form-field.mat-focused .mdc-notched-outline__notch,
+body.dark-mode .mat-mdc-form-field.mat-focused .mdc-notched-outline__trailing {
+  border-color: #60a5fa !important;
+}
+
+body.dark-mode .mat-mdc-input-element,
+body.dark-mode .mat-mdc-select-value-text,
+body.dark-mode .mat-mdc-select-arrow,
+body.dark-mode .mat-mdc-floating-label,
+body.dark-mode .mdc-floating-label,
+body.dark-mode .mat-mdc-form-field-icon-prefix mat-icon,
+body.dark-mode .mat-mdc-form-field-icon-suffix mat-icon,
+body.dark-mode .mat-mdc-form-field-hint,
+body.dark-mode .mat-mdc-select-min-line {
+  color: #cbd5e1 !important;
+}
+
+body.dark-mode .mat-mdc-input-element::placeholder {
+  color: #64748b !important;
+}
+
+body.dark-mode input,
+body.dark-mode textarea,
+body.dark-mode select {
+  color-scheme: dark;
+}
+
+body.dark-mode .mat-mdc-checkbox .mdc-label,
+body.dark-mode .mat-mdc-radio-button .mdc-label,
+body.dark-mode .mat-mdc-tab .mdc-tab__text-label {
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .mat-mdc-outlined-button:not(:disabled) {
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+body.dark-mode .low-stock-row td {
+  background: rgba(245, 158, 11, 0.12) !important;
+}
+
+body.dark-mode .zero-stock-row td {
+  background: rgba(239, 68, 68, 0.14) !important;
+}

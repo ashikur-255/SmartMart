@@ -3,7 +3,7 @@
 import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -75,11 +75,16 @@ export class SaleReturnListComponent implements OnInit, AfterViewInit {
     private confirmService: ConfirmService,
     private exportService: ExportService,
     private dialog: MatDialog,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
     this.loadReturns();
+    if (this.route.snapshot.queryParams['open'] === 'new') {
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      setTimeout(() => this.openNewReturn(), 150);
+    }
   }
 
   ngAfterViewInit(): void {

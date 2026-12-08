@@ -10,6 +10,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
@@ -39,6 +40,7 @@ interface ReturnLine {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatAutocompleteModule,
     MatDividerModule,
     MatProgressSpinnerModule
   ],
@@ -51,6 +53,7 @@ export class SaleReturnModalComponent implements OnInit {
   saving = false;
 
   selectedSaleId = 0;
+  saleSearch = '';
   invoiceNo = '';
   availableSales: any[] = [];
   lines: ReturnLine[] = [];
@@ -110,6 +113,46 @@ export class SaleReturnModalComponent implements OnInit {
         this.toast.error('Failed to load sales invoices.');
       }
     });
+  }
+
+  get filteredSales(): any[] {
+    const selectedSale = this.availableSales.find(s => s.saleId === this.selectedSaleId);
+    const q = (typeof this.saleSearch === 'string' ? this.saleSearch : this.displaySale(selectedSale))
+      .trim()
+      .toLowerCase();
+    if (!q || (selectedSale && q === this.displaySale(selectedSale).toLowerCase())) {
+      return this.availableSales;
+    }
+    return this.availableSales.filter(s =>
+      (s.invoiceNo || '').toLowerCase().includes(q) ||
+      (s.customerName || 'Walk-in Customer').toLowerCase().includes(q) ||
+      String(s.grandTotal ?? '').includes(q)
+    );
+  }
+
+  displaySale = (s: any): string => {
+    if (!s) return '';
+    if (typeof s === 'string') return s;
+    return `#${s.invoiceNo} — ${s.customerName || 'Walk-in Customer'}`;
+  };
+
+  onSaleSearchChange(val: any): void {
+    if (typeof val !== 'string') return;
+    const selectedSale = this.availableSales.find(s => s.saleId === this.selectedSaleId);
+    if (selectedSale && val.trim().toLowerCase() !== this.displaySale(selectedSale).toLowerCase()) {
+      this.onSaleSelect(0);
+    }
+  }
+
+  onSaleOptionSelected(s: any): void {
+    if (!s) return;
+    this.saleSearch = this.displaySale(s);
+    this.onSaleSelect(s.saleId);
+  }
+
+  clearSaleSelection(): void {
+    this.saleSearch = '';
+    this.onSaleSelect(0);
   }
 
   onSaleSelect(saleId: number): void {

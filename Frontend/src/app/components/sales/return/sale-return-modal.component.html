@@ -25,14 +25,37 @@
     <!-- Optional Invoice Picker when opened directly from Sale Returns page -->
     <div class="invoice-picker" *ngIf="!data?.saleId">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
-        <mat-label>Select Sale Invoice *</mat-label>
-        <mat-icon matPrefix>receipt_long</mat-icon>
-        <mat-select [value]="selectedSaleId" (selectionChange)="onSaleSelect($event.value)" [disabled]="loadingSales || saving">
-          <mat-option [value]="0">-- Choose Invoice --</mat-option>
-          <mat-option *ngFor="let s of availableSales" [value]="s.saleId">
-            #{{ s.invoiceNo }} — {{ s.customerName || 'Walk-in' }} (৳{{ s.grandTotal | number:'1.0-0' }})
+        <mat-label>Search &amp; Select Sale Invoice *</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput
+               [(ngModel)]="saleSearch"
+               (ngModelChange)="onSaleSearchChange($event)"
+               [matAutocomplete]="saleAuto"
+               [disabled]="loadingSales || saving"
+               placeholder="Type invoice #, customer name, or amount...">
+        <button mat-icon-button matSuffix
+                *ngIf="saleSearch"
+                type="button"
+                aria-label="Clear invoice"
+                (click)="clearSaleSelection()">
+          <mat-icon>close</mat-icon>
+        </button>
+        <mat-autocomplete #saleAuto="matAutocomplete"
+                          [displayWith]="displaySale"
+                          (optionSelected)="onSaleOptionSelected($event.option.value)">
+          <mat-option *ngFor="let s of filteredSales" [value]="s">
+            <div class="ac-opt">
+              <div class="ac-main">
+                <span class="ac-title">#{{ s.invoiceNo }} — {{ s.customerName || 'Walk-in Customer' }}</span>
+                <span class="ac-sub">{{ s.saleDate | date:'dd MMM yyyy' }}</span>
+              </div>
+              <span class="ac-amt">৳{{ s.grandTotal | number:'1.0-0' }}</span>
+            </div>
           </mat-option>
-        </mat-select>
+          <mat-option *ngIf="!loadingSales && filteredSales.length === 0" disabled>
+            No matching invoices found
+          </mat-option>
+        </mat-autocomplete>
       </mat-form-field>
     </div>
 

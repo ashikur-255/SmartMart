@@ -2,7 +2,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -48,11 +48,17 @@ export class ProductListComponent implements OnInit {
     private productSvc: ProductService,
     private toast: ToastService,
     private dialog: MatDialog,
-    private exportService: ExportService
+    private exportService: ExportService,
+    private route: ActivatedRoute,
+    private router: Router
   ) {}
 
-  ngOnInit(): void { 
-    this.load(); 
+  ngOnInit(): void {
+    this.load();
+    if (this.route.snapshot.queryParams['open'] === 'new') {
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      setTimeout(() => this.openForm(), 150);
+    }
   }
 
   load(): void {

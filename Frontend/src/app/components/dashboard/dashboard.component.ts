@@ -9,10 +9,13 @@ import { Chart, registerables } from 'chart.js';
 // ✅ Material Imports
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatIconModule } from '@angular/material/icon';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { DashboardService } from '../../core/services/dashboard.service';
 import { SaleReturnService } from '../../core/services/sale-expense.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SaleDetailModalComponent } from '../sales/list/sale-detail-modal.component';
 import { 
   DashboardStats, 
   RecentOrder, 
@@ -28,10 +31,12 @@ Chart.register(...registerables);
   selector: 'app-dashboard',
   standalone: true,
   imports: [
-    CommonModule, 
+    CommonModule,
     RouterModule,
     MatProgressSpinnerModule,
-    MatIconModule
+    MatIconModule,
+    MatDialogModule,
+    MatTooltipModule
   ],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css']
@@ -100,6 +105,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     private dashboardService: DashboardService,
     private returnService: SaleReturnService,
     private authService: AuthService,
+    private dialog: MatDialog,
     private router: Router
   ) {}
 
@@ -111,6 +117,46 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     // Charts will be initialized after data loads
+  }
+
+  @HostListener('window:smartmart-theme-change')
+  onThemeChange(): void {
+    if (!this.loading) {
+      setTimeout(() => {
+        this.initSalesChart();
+        this.initCategoryChart();
+      }, 50);
+    }
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeyDown(event: KeyboardEvent): void {
+    const tag = (event.target as HTMLElement)?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (!event.ctrlKey) return;
+
+    const key = event.key.toLowerCase();
+    if (event.shiftKey && key === 'r') {
+      event.preventDefault();
+      this.goToReports();
+    } else if (!event.shiftKey && key === 'p' && this.canManageInventory) {
+      event.preventDefault();
+      this.goToNewPurchase();
+    } else if (!event.shiftKey && key === 'n' && this.canManageInventory) {
+      event.preventDefault();
+      this.goToAddProduct();
+    } else if (!event.shiftKey && key === 'r') {
+      event.preventDefault();
+      this.goToNewReturn();
+    }
+  }
+
+  get canManageInventory(): boolean {
+    return this.authService.hasAnyRole(['Admin', 'Manager']);
+  }
+
+  get isDarkMode(): boolean {
+    return document.body.classList.contains('dark-mode');
   }
 
   @HostListener('window:resize')
@@ -539,14 +585,15 @@ if (results.orders?.success && results.orders.data) {
             labels: {
               usePointStyle: true,
               padding: 20,
+              color: this.isDarkMode ? '#cbd5e1' : '#475569',
               font: { size: 12, weight: 'bold' }
             }
           },
           tooltip: {
-            backgroundColor: 'rgba(255,255,255,0.95)',
-            titleColor: '#0f172a',
-            bodyColor: '#475569',
-            borderColor: '#e2e8f0',
+            backgroundColor: this.isDarkMode ? 'rgba(30,41,59,0.96)' : 'rgba(255,255,255,0.95)',
+            titleColor: this.isDarkMode ? '#f8fafc' : '#0f172a',
+            bodyColor: this.isDarkMode ? '#cbd5e1' : '#475569',
+            borderColor: this.isDarkMode ? '#334155' : '#e2e8f0',
             borderWidth: 1,
             padding: 12,
             cornerRadius: 8,
@@ -566,10 +613,10 @@ if (results.orders?.success && results.orders.data) {
           y: {
             beginAtZero: true,
             position: 'left',
-            grid: { color: 'rgba(0,0,0,0.05)' },
+            grid: { color: this.isDarkMode ? 'rgba(148,163,184,0.12)' : 'rgba(0,0,0,0.05)' },
             ticks: {
               font: { size: 11 },
-              color: '#94a3b8',
+              color: this.isDarkMode ? '#94a3b8' : '#64748b',
               callback: function(value: any) {
                 return '৳' + value.toLocaleString();
               }
@@ -581,14 +628,14 @@ if (results.orders?.success && results.orders.data) {
             grid: { display: false },
             ticks: {
               font: { size: 11 },
-              color: '#94a3b8'
+              color: this.isDarkMode ? '#94a3b8' : '#64748b'
             }
           },
           x: {
             grid: { display: false },
             ticks: {
               font: { size: 11 },
-              color: '#94a3b8'
+              color: this.isDarkMode ? '#94a3b8' : '#64748b'
             }
           }
         }
@@ -617,7 +664,7 @@ if (results.orders?.success && results.orders.data) {
         datasets: [{
           data: data,
           backgroundColor: colors,
-          borderColor: '#fff',
+          borderColor: this.isDarkMode ? '#1e293b' : '#ffffff',
           borderWidth: 3,
           hoverOffset: 8
         }]
@@ -633,14 +680,14 @@ if (results.orders?.success && results.orders.data) {
               usePointStyle: true,
               padding: 16,
               font: { size: 12, weight: 'bold' },
-              color: '#475569'
+              color: this.isDarkMode ? '#cbd5e1' : '#475569'
             }
           },
           tooltip: {
-            backgroundColor: 'rgba(255,255,255,0.95)',
-            titleColor: '#0f172a',
-            bodyColor: '#475569',
-            borderColor: '#e2e8f0',
+            backgroundColor: this.isDarkMode ? 'rgba(30,41,59,0.96)' : 'rgba(255,255,255,0.95)',
+            titleColor: this.isDarkMode ? '#f8fafc' : '#0f172a',
+            bodyColor: this.isDarkMode ? '#cbd5e1' : '#475569',
+            borderColor: this.isDarkMode ? '#334155' : '#e2e8f0',
             borderWidth: 1,
             padding: 12,
             cornerRadius: 8,
@@ -742,22 +789,55 @@ getProductPercentage(index: number): number {
 
   // ─── Navigation ──────────────────────────────────────────
   goToSales(): void { this.router.navigate(['/sales']); }
-  goToProducts(): void { this.router.navigate(['/products']); }
+  goToProducts(): void {
+    this.router.navigate([this.canManageInventory ? '/products' : '/pos']);
+  }
+  goToAddProduct(): void {
+    if (this.canManageInventory) {
+      this.router.navigate(['/products'], { queryParams: { open: 'new' } });
+    } else {
+      this.router.navigate(['/pos']);
+    }
+  }
+  goToLowStock(): void {
+    this.router.navigate([this.canManageInventory ? '/reports/stock' : '/pos']);
+  }
   goToPos(): void { this.router.navigate(['/pos']); }
-  goToNewPurchase(): void { this.router.navigate(['/purchase/new']); }
+  goToNewPurchase(): void {
+    this.router.navigate([this.canManageInventory ? '/purchase/new' : '/pos']);
+  }
   goToReturns(): void { this.router.navigate(['/sale-returns']); }
-  goToCustomers(): void { this.router.navigate(['/master/customers']); }
+  goToCustomers(): void {
+    this.router.navigate([this.canManageInventory ? '/master/customers' : '/pos']);
+  }
   goToReports(): void { this.router.navigate(['/reports/sales']); }
   goToProfile(): void { this.router.navigate(['/profile']); }
-  goToSuppliers(): void { this.router.navigate(['/master/suppliers']); }
-  goToNewReturn(): void { this.router.navigate(['/sale-returns/new']); }
+  goToSuppliers(): void {
+    this.router.navigate([this.canManageInventory ? '/master/suppliers' : '/pos']);
+  }
+  goToNewReturn(): void {
+    this.router.navigate(['/sale-returns'], { queryParams: { open: 'new' } });
+  }
 
-  goToOrderDetail(orderId: number): void {
-    if (orderId) this.router.navigate(['/sales', orderId]);
+  goToOrderDetail(order: any): void {
+    const saleId = order?.saleId || order?.id;
+    if (saleId) {
+      this.dialog.open(SaleDetailModalComponent, {
+        width: '680px',
+        maxWidth: '95vw',
+        data: { saleId, invoiceNo: order?.orderNo }
+      });
+    } else {
+      this.goToSales();
+    }
   }
 
   goToReturnDetail(returnId: number): void {
-    if (returnId) this.router.navigate(['/sale-returns', returnId]);
+    if (returnId && this.authService.isAdmin()) {
+      this.router.navigate(['/refunds', returnId]);
+    } else {
+      this.router.navigate(['/sale-returns']);
+    }
   }
 
   logout(): void {

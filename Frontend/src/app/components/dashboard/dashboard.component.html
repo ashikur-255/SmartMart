@@ -20,7 +20,7 @@
       <div class="header-left">
         <div class="greeting-section">
           <h1 class="greeting-title">
-             {{ getGreeting() }}, {{ fullName }}! 👋
+            {{ getGreeting() }}, {{ fullName }}!
           </h1>
           <p class="greeting-subtitle">
             Here's what's happening with your business today
@@ -127,7 +127,7 @@
         </div>
 
         <!-- Low Stock -->
-        <div class="stat-card warning" (click)="goToProducts()">
+        <div class="stat-card warning" (click)="goToLowStock()">
           <div class="stat-card-icon red">
             <mat-icon>warning</mat-icon>
           </div>
@@ -138,7 +138,7 @@
             </span>
             <div class="stat-footer">
               <span class="stat-change" [class.danger]="stats.lowStockCount > 0" [class.success]="stats.lowStockCount === 0">
-                {{ stats.lowStockCount > 0 ? '⚠️ Needs attention' : '✓ All good' }}
+                {{ stats.lowStockCount > 0 ? 'Needs attention' : 'All good' }}
               </span>
               <span class="stat-sub">items</span>
             </div>
@@ -154,7 +154,7 @@
       <div class="chart-card sales-chart">
         <div class="chart-header">
           <div class="chart-header-left">
-            <span class="chart-icon">📊</span>
+            <mat-icon class="chart-mat-icon blue">bar_chart</mat-icon>
             <div>
               <h3>Sales Overview</h3>
               <p class="chart-subtitle">Weekly sales performance</p>
@@ -177,7 +177,7 @@
       <div class="chart-card category-chart">
         <div class="chart-header">
           <div class="chart-header-left">
-            <span class="chart-icon">🎯</span>
+            <mat-icon class="chart-mat-icon purple">donut_large</mat-icon>
             <div>
               <h3>Sales by Category</h3>
               <p class="chart-subtitle">Product category distribution</p>
@@ -201,7 +201,7 @@
       <div class="content-card orders-card">
         <div class="card-header">
           <div class="card-header-left">
-            <span class="card-icon">🕐</span>
+            <mat-icon class="card-mat-icon">schedule</mat-icon>
             <span class="card-title">Recent Orders</span>
             <span class="card-badge">{{ recentOrders.length }}</span>
           </div>
@@ -211,7 +211,7 @@
         </div>
 
         <div *ngIf="recentOrders.length > 0" class="orders-list">
-          <div class="order-item" *ngFor="let order of recentOrders; let i = index">
+          <div class="order-item clickable" *ngFor="let order of recentOrders; let i = index" (click)="goToOrderDetail(order)">
             <div class="order-index">{{ i + 1 }}</div>
             <div class="order-info">
               <span class="order-id">#{{ order.orderNo || order.id }}</span>
@@ -237,7 +237,7 @@
       <div class="content-card products-card">
         <div class="card-header">
           <div class="card-header-left">
-            <span class="card-icon">🏆</span>
+            <mat-icon class="card-mat-icon amber">emoji_events</mat-icon>
             <span class="card-title">Top Products</span>
             <span class="card-badge">{{ topProducts.length }}</span>
           </div>
@@ -275,28 +275,28 @@
          QUICK ACTIONS
     ════════════════════════════════════════════════════════════════ -->
     <section class="quick-actions">
-      <button class="quick-action-btn primary" (click)="goToPos()">
-        <span class="action-icon">🛒</span>
+      <button type="button" class="quick-action-btn primary" (click)="goToPos()">
+        <mat-icon class="action-mat-icon">point_of_sale</mat-icon>
         <span class="action-label">New Sale</span>
         <span class="action-shortcut">POS</span>
       </button>
-      <button class="quick-action-btn secondary" (click)="goToNewPurchase()">
-        <span class="action-icon">📦</span>
+      <button type="button" *ngIf="canManageInventory" class="quick-action-btn secondary" (click)="goToNewPurchase()">
+        <mat-icon class="action-mat-icon indigo">add_shopping_cart</mat-icon>
         <span class="action-label">New Purchase</span>
         <span class="action-shortcut">Ctrl+P</span>
       </button>
-      <button class="quick-action-btn secondary" (click)="goToProducts()">
-        <span class="action-icon">📱</span>
+      <button type="button" *ngIf="canManageInventory" class="quick-action-btn secondary" (click)="goToAddProduct()">
+        <mat-icon class="action-mat-icon purple">add_box</mat-icon>
         <span class="action-label">Add Product</span>
         <span class="action-shortcut">Ctrl+N</span>
       </button>
-      <button class="quick-action-btn secondary" (click)="goToNewReturn()">
-        <span class="action-icon">↩️</span>
+      <button type="button" class="quick-action-btn secondary" (click)="goToNewReturn()">
+        <mat-icon class="action-mat-icon orange">assignment_return</mat-icon>
         <span class="action-label">New Return</span>
         <span class="action-shortcut">Ctrl+R</span>
       </button>
-      <button class="quick-action-btn secondary" (click)="goToReports()">
-        <span class="action-icon">📊</span>
+      <button type="button" class="quick-action-btn secondary" (click)="goToReports()">
+        <mat-icon class="action-mat-icon emerald">bar_chart</mat-icon>
         <span class="action-label">Reports</span>
         <span class="action-shortcut">Ctrl+Shift+R</span>
       </button>

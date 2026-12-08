@@ -1568,6 +1568,31 @@
   margin-right: 4px;
 }
 
+.cust-opt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.cust-opt {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.cust-opt-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.cust-opt-sub {
+  font-size: 11px;
+  color: #64748b;
+}
+
 /* ─── DARK MODE ─── */
 :host-context(.dark-mode) .pos-page,
 :host-context(.dark-mode) .pos-wrapper {

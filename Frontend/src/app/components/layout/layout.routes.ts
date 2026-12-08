@@ -48,6 +48,11 @@ export const LAYOUT_ROUTES: Routes = [
       
       // ─── SALE RETURNS (All Users) ───────────────────────
       {
+        path: 'sale-returns/new',
+        redirectTo: 'sale-returns',
+        pathMatch: 'full'
+      },
+      {
         path: 'sale-returns',
         loadComponent: () =>
           import('../sales/return/sale-return-list.component').then(m => m.SaleReturnListComponent)
@@ -148,9 +153,8 @@ export const LAYOUT_ROUTES: Routes = [
       },
       {
         path: 'products/new',
-        canActivate: [managerGuard],
-        loadComponent: () =>
-          import('../product/form/product-form.component').then(m => m.ProductFormComponent)
+        redirectTo: 'products',
+        pathMatch: 'full'
       },
     
       

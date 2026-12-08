@@ -499,3 +499,49 @@
     flex: 1;
   }
 }
+
+/* ─── DARK MODE ──────────────────────────────────────────── */
+:host-context(.dark-mode) .page-wrapper {
+  background: #0f172a;
+}
+
+:host-context(.dark-mode) .page-header,
+:host-context(.dark-mode) .stat-card,
+:host-context(.dark-mode) .filter-bar,
+:host-context(.dark-mode) .table-wrap,
+:host-context(.dark-mode) .form-card,
+:host-context(.dark-mode) .loading-state {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9;
+}
+
+:host-context(.dark-mode) .header-left h2,
+:host-context(.dark-mode) .stat-value {
+  color: #f8fafc !important;
+}
+
+:host-context(.dark-mode) .header-subtitle,
+:host-context(.dark-mode) .stat-label {
+  color: #94a3b8 !important;
+}
+
+:host-context(.dark-mode) .count-badge {
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+:host-context(.dark-mode) ::ng-deep .modern-table th.mat-header-cell {
+  background: #0f172a !important;
+  color: #cbd5e1 !important;
+  border-bottom-color: #334155 !important;
+}
+
+:host-context(.dark-mode) ::ng-deep .modern-table td.mat-cell {
+  color: #e2e8f0 !important;
+  border-bottom-color: #334155 !important;
+}
+
+:host-context(.dark-mode) ::ng-deep .table-row:hover td {
+  background: rgba(148, 163, 184, 0.08) !important;
+}

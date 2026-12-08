@@ -317,5 +317,6 @@ export class LayoutComponent implements OnInit, OnDestroy {
       this.renderer.removeClass(document.body, 'dark-mode');
       this.renderer.removeClass(document.documentElement, 'dark-mode');
     }
+    window.dispatchEvent(new CustomEvent('smartmart-theme-change', { detail: { darkMode: enabled } }));
   }
 }

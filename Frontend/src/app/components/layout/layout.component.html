@@ -95,11 +95,11 @@
 
         <!-- ✅ Dark Mode Toggle -->
         <div class="dark-mode-toggle">
-          <mat-slide-toggle 
-            [checked]="darkMode" 
+          <mat-slide-toggle
+            [checked]="darkMode"
             (change)="toggleDarkMode()"
             color="primary"
-            matTooltip="Toggle Dark Mode">
+            [matTooltip]="darkMode ? 'Night Mode On (Switch to Day Mode)' : 'Day Mode On (Switch to Night Mode)'">
             <mat-icon class="toggle-icon">{{ darkMode ? 'dark_mode' : 'light_mode' }}</mat-icon>
           </mat-slide-toggle>
         </div>
@@ -121,7 +121,7 @@
           <div class="user-menu-header">
             <strong>{{ fullName }}</strong>
             <br>
-            <small class="role-badge">{{ isAdmin ? '👑 Admin' : '💼 Cashier' }}</small>
+            <small class="role-badge">{{ isAdmin ? 'Admin' : 'Cashier' }}</small>
           </div>
           <mat-divider></mat-divider>
           <button mat-menu-item (click)="navigate('/profile')">

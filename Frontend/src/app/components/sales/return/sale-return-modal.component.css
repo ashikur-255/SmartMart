@@ -61,6 +61,39 @@
   width: 100%;
 }
 
+.ac-opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.ac-main {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.ac-title {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: inherit;
+}
+
+.ac-sub {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.ac-amt {
+  font-weight: 700;
+  font-size: 13px;
+  color: #e11d48;
+  flex-shrink: 0;
+}
+
 .center-box,
 .empty-box {
   text-align: center;

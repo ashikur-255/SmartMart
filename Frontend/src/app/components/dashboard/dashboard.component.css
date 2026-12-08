@@ -774,3 +774,108 @@
   
   .stat-value { font-size: 18px; }
 }
+
+.chart-mat-icon,
+.card-mat-icon,
+.action-mat-icon {
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.chart-mat-icon.blue,
+.card-mat-icon { color: #3b82f6; }
+.chart-mat-icon.purple { color: #8b5cf6; }
+.card-mat-icon.amber { color: #f59e0b; }
+.action-mat-icon.indigo { color: #4f46e5; }
+.action-mat-icon.purple { color: #7c3aed; }
+.action-mat-icon.orange { color: #ea580c; }
+.action-mat-icon.emerald { color: #059669; }
+
+.order-item.clickable {
+  cursor: pointer;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   DARK MODE
+   ════════════════════════════════════════════════════════════════ */
+:host-context(.dark-mode) .dashboard-container {
+  background: #0f172a;
+}
+
+:host-context(.dark-mode) .loading-overlay,
+:host-context(.dark-mode) .dashboard-header,
+:host-context(.dark-mode) .stat-card,
+:host-context(.dark-mode) .chart-card,
+:host-context(.dark-mode) .content-card,
+:host-context(.dark-mode) .quick-action-btn.secondary {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+:host-context(.dark-mode) .header-left .greeting-title,
+:host-context(.dark-mode) .stat-value,
+:host-context(.dark-mode) .chart-header h3,
+:host-context(.dark-mode) .card-title,
+:host-context(.dark-mode) .order-amount,
+:host-context(.dark-mode) .product-name,
+:host-context(.dark-mode) .quick-action-btn.secondary .action-label {
+  color: #f8fafc !important;
+}
+
+:host-context(.dark-mode) .greeting-subtitle,
+:host-context(.dark-mode) .stat-label,
+:host-context(.dark-mode) .stat-sub,
+:host-context(.dark-mode) .chart-subtitle,
+:host-context(.dark-mode) .order-customer,
+:host-context(.dark-mode) .product-sales,
+:host-context(.dark-mode) .empty-state p,
+:host-context(.dark-mode) .loading-spinner p {
+  color: #94a3b8 !important;
+}
+
+:host-context(.dark-mode) .header-date,
+:host-context(.dark-mode) .refresh-btn,
+:host-context(.dark-mode) .chart-badge,
+:host-context(.dark-mode) .card-badge,
+:host-context(.dark-mode) .chart-period-btns,
+:host-context(.dark-mode) .action-shortcut,
+:host-context(.dark-mode) .order-index,
+:host-context(.dark-mode) .product-bar {
+  background: #0f172a !important;
+  color: #cbd5e1 !important;
+}
+
+:host-context(.dark-mode) .period-btn {
+  color: #94a3b8;
+}
+
+:host-context(.dark-mode) .period-btn.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+:host-context(.dark-mode) .order-item,
+:host-context(.dark-mode) .product-item,
+:host-context(.dark-mode) .chart-header,
+:host-context(.dark-mode) .card-header {
+  border-color: #334155 !important;
+}
+
+:host-context(.dark-mode) .order-item:hover,
+:host-context(.dark-mode) .product-item:hover,
+:host-context(.dark-mode) .user-profile:hover,
+:host-context(.dark-mode) .refresh-btn:hover {
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+
+:host-context(.dark-mode) .order-id,
+:host-context(.dark-mode) .view-all-link {
+  color: #60a5fa !important;
+}
+
+:host-context(.dark-mode) .logout-btn {
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #f87171 !important;
+}

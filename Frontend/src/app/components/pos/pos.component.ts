@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -35,7 +36,7 @@ interface PaymentLine {
   imports: [
     CommonModule, FormsModule, RouterModule,
     MatCardModule, MatButtonModule, MatIconModule,
-    MatFormFieldModule, MatInputModule, MatSelectModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatAutocompleteModule,
     MatDividerModule, MatDialogModule,
     MatProgressSpinnerModule, MatTooltipModule
   ],
@@ -55,6 +56,7 @@ export class PosComponent implements OnInit {
   searching = false;
   cart: CartItem[] = [];
   customers: Customer[] = [];
+  customerSearch = '';
   categories: Category[] = [];
   selectedCustomer: Customer | null = null;
   selectedCustomerId: number | null = null;
@@ -229,40 +231,64 @@ export class PosComponent implements OnInit {
   //  CUSTOMER SELECTION - FIXED
   // ═══════════════════════════════════════════════════════════════
 
-  /**
-   * Customer Selection - Called when customer is selected from dropdown
-   */
-  selectCustomer(customer: Customer | null): void {
-    console.log('═══════════════════════════════════════════════════════');
-    console.log('🔍 SELECT CUSTOMER CALLED');
-    console.log('🔍 Customer object:', customer);
-    
-    if (customer) {
-      // ✅ Only customerId (no id field)
-      const customerId = customer.customerId;
-      console.log('🔍 Customer ID:', customerId);
-      console.log('🔍 Customer Name:', customer.customerName);
-      console.log('🔍 Customer Phone:', customer.phone);
-      
-      if (customerId) {
-        this.selectedCustomer = customer;
-        this.selectedCustomerId = customerId;
-        console.log(`✅ Customer selected: ID=${customerId}, Name=${customer.customerName}`);
-        this.toast.success(`Customer: ${customer.customerName}`);
-      } else {
-        console.error('❌ Customer ID is missing!');
-        this.selectedCustomer = null;
-        this.selectedCustomerId = null;
-        this.toast.error('Invalid customer data');
-      }
-    } else {
-      console.log('👤 Walk-in Customer selected');
+  get filteredCustomers(): Customer[] {
+    const q = (typeof this.customerSearch === 'string' ? this.customerSearch : this.selectedCustomer?.customerName || '')
+      .trim()
+      .toLowerCase();
+    if (!q || q === 'walk-in customer' || (this.selectedCustomer && q === (this.selectedCustomer.customerName || '').toLowerCase())) {
+      return this.customers;
+    }
+    return this.customers.filter(c =>
+      (c.customerName || '').toLowerCase().includes(q) ||
+      (c.phone || '').toLowerCase().includes(q) ||
+      (c.email || '').toLowerCase().includes(q) ||
+      (c.address || '').toLowerCase().includes(q)
+    );
+  }
+
+  displayCustomer = (val: Customer | string | null): string => {
+    if (!val) return '';
+    return typeof val === 'string' ? val : (val.customerName || '');
+  };
+
+  onCustomerSearchChange(val: any): void {
+    if (typeof val !== 'string') return;
+    if (this.selectedCustomer && val.trim().toLowerCase() !== (this.selectedCustomer.customerName || '').trim().toLowerCase()) {
       this.selectedCustomer = null;
       this.selectedCustomerId = null;
     }
-    
-    console.log('📊 Current selectedCustomerId:', this.selectedCustomerId);
-    console.log('═══════════════════════════════════════════════════════');
+  }
+
+  onCustomerOptionSelected(c: Customer | null): void {
+    this.selectCustomer(c);
+  }
+
+  clearCustomerSelection(): void {
+    this.customerSearch = '';
+    this.selectCustomer(null);
+  }
+
+  /**
+   * Customer Selection - Called when customer is selected from autocomplete
+   */
+  selectCustomer(customer: Customer | null): void {
+    if (customer) {
+      const customerId = customer.customerId;
+      if (customerId) {
+        this.selectedCustomer = customer;
+        this.selectedCustomerId = customerId;
+        this.customerSearch = customer.customerName || '';
+      } else {
+        this.selectedCustomer = null;
+        this.selectedCustomerId = null;
+        this.customerSearch = '';
+        this.toast.error('Invalid customer data');
+      }
+    } else {
+      this.selectedCustomer = null;
+      this.selectedCustomerId = null;
+      this.customerSearch = '';
+    }
   }
 
   /**
@@ -698,6 +724,7 @@ export class PosComponent implements OnInit {
     this.cart = [];
     this.selectedCustomer = null;
     this.selectedCustomerId = null;
+    this.customerSearch = '';
     this.globalDiscount = 0;
     this.resetPayment();
     this.focusBarcode();

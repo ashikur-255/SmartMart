@@ -11,6 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatTableModule } from '@angular/material/table';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
@@ -30,6 +31,7 @@ import { ToastService } from '../../../core/services/toast.service';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatAutocompleteModule,
     MatTableModule,
     MatProgressSpinnerModule,
     MatDividerModule,
@@ -62,13 +64,36 @@ import { ToastService } from '../../../core/services/toast.service';
             </div>
 
             <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-              <mat-label>Purchase Order *</mat-label>
-              <mat-select [(value)]="selectedPurchaseId" (selectionChange)="onPurchaseSelect()">
-                <mat-option [value]="0">-- Select Purchase --</mat-option>
-                <mat-option *ngFor="let p of purchases" [value]="p.purchaseId">
-                  {{ p.purchaseNo }} — {{ p.supplierName }} (৳{{ p.grandTotal | number:'1.0-0' }})
+              <mat-label>Search &amp; Select Purchase Order *</mat-label>
+              <mat-icon matPrefix>search</mat-icon>
+              <input matInput
+                     [(ngModel)]="purchaseSearch"
+                     (ngModelChange)="onPurchaseSearchChange($event)"
+                     [matAutocomplete]="purchaseAuto"
+                     placeholder="Type PO #, supplier name, or amount...">
+              <button mat-icon-button matSuffix
+                      *ngIf="purchaseSearch"
+                      type="button"
+                      aria-label="Clear purchase order"
+                      (click)="clearPurchaseSelection()">
+                <mat-icon>close</mat-icon>
+              </button>
+              <mat-autocomplete #purchaseAuto="matAutocomplete"
+                                [displayWith]="displayPurchase"
+                                (optionSelected)="onPurchaseOptionSelected($event.option.value)">
+                <mat-option *ngFor="let p of filteredPurchases" [value]="p">
+                  <div class="ac-opt">
+                    <div class="ac-main">
+                      <span class="ac-title">{{ p.purchaseNo }} — {{ p.supplierName }}</span>
+                      <span class="ac-sub">{{ p.purchaseDate | date:'dd MMM yyyy' }}</span>
+                    </div>
+                    <span class="ac-amt">৳{{ p.grandTotal | number:'1.0-0' }}</span>
+                  </div>
                 </mat-option>
-              </mat-select>
+                <mat-option *ngIf="!loading && filteredPurchases.length === 0" disabled>
+                  No matching purchase orders found
+                </mat-option>
+              </mat-autocomplete>
             </mat-form-field>
 
             <div *ngIf="selectedPurchase" class="purchase-info">
@@ -241,6 +266,11 @@ import { ToastService } from '../../../core/services/toast.service';
       background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px 16px; border-radius: 10px;
       margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
     }
+    .ac-opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; }
+    .ac-main { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+    .ac-title { font-weight: 600; font-size: 13.5px; color: inherit; }
+    .ac-sub { font-size: 11.5px; color: #64748b; }
+    .ac-amt { font-weight: 700; font-size: 13px; color: #d97706; flex-shrink: 0; }
     .info-row { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #64748b; }
     .info-row strong { color: #0f172a; font-size: 14px; }
 
@@ -301,6 +331,7 @@ import { ToastService } from '../../../core/services/toast.service';
 })
 export class PurchaseReturnFormComponent implements OnInit {
   purchases: any[] = [];
+  purchaseSearch = '';
   selectedPurchaseId = 0;
   selectedPurchase: any = null;
   purchaseProducts: any[] = [];
@@ -339,6 +370,7 @@ export class PurchaseReturnFormComponent implements OnInit {
           if (preselectedId > 0 && this.purchases.some(p => p.purchaseId === preselectedId)) {
             this.selectedPurchaseId = preselectedId;
             this.onPurchaseSelect();
+            this.purchaseSearch = this.displayPurchase(this.selectedPurchase);
           }
         }
       },
@@ -347,6 +379,47 @@ export class PurchaseReturnFormComponent implements OnInit {
         this.toast.error(err?.error?.message || err?.message || 'Failed to load purchases.');
       }
     });
+  }
+
+  get filteredPurchases(): any[] {
+    const q = (typeof this.purchaseSearch === 'string' ? this.purchaseSearch : this.displayPurchase(this.selectedPurchase))
+      .trim()
+      .toLowerCase();
+    if (!q || (this.selectedPurchase && q === this.displayPurchase(this.selectedPurchase).toLowerCase())) {
+      return this.purchases;
+    }
+    return this.purchases.filter(p =>
+      (p.purchaseNo || '').toLowerCase().includes(q) ||
+      (p.supplierName || '').toLowerCase().includes(q) ||
+      String(p.grandTotal ?? '').includes(q)
+    );
+  }
+
+  displayPurchase = (p: any): string => {
+    if (!p) return '';
+    if (typeof p === 'string') return p;
+    return `${p.purchaseNo} — ${p.supplierName}`;
+  };
+
+  onPurchaseSearchChange(val: any): void {
+    if (typeof val !== 'string') return;
+    if (this.selectedPurchase && val.trim().toLowerCase() !== this.displayPurchase(this.selectedPurchase).toLowerCase()) {
+      this.selectedPurchaseId = 0;
+      this.onPurchaseSelect();
+    }
+  }
+
+  onPurchaseOptionSelected(p: any): void {
+    if (!p) return;
+    this.selectedPurchaseId = p.purchaseId;
+    this.purchaseSearch = this.displayPurchase(p);
+    this.onPurchaseSelect();
+  }
+
+  clearPurchaseSelection(): void {
+    this.purchaseSearch = '';
+    this.selectedPurchaseId = 0;
+    this.onPurchaseSelect();
   }
 
   onPurchaseSelect(): void {

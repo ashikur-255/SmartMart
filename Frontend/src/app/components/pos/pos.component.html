@@ -258,20 +258,45 @@
         </div>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
-          <mat-label>Select Customer</mat-label>
-          <mat-icon matPrefix>person_outline</mat-icon>
-          <mat-select
-            [(value)]="selectedCustomer"
-            (selectionChange)="selectCustomer($event.value)"
-            [disabled]="loadingCustomers">
-            <mat-option [value]="null">Walk-in Customer</mat-option>
-            <mat-option *ngFor="let c of customers; trackBy: trackByCustomer" [value]="c">
-              {{ c.customerName }}
-              <span *ngIf="c.currentDue > 0" class="due-badge">
-                (Due: ৳{{ c.currentDue | number:'1.0-0' }})
-              </span>
+          <mat-label>Search Customer (or Walk-in)</mat-label>
+          <mat-icon matPrefix>person_search</mat-icon>
+          <input matInput
+                 [(ngModel)]="customerSearch"
+                 (ngModelChange)="onCustomerSearchChange($event)"
+                 [matAutocomplete]="customerAuto"
+                 [disabled]="loadingCustomers"
+                 placeholder="Type name or phone, leave empty for Walk-in...">
+          <button mat-icon-button matSuffix
+                  *ngIf="customerSearch || selectedCustomer"
+                  type="button"
+                  aria-label="Reset to Walk-in Customer"
+                  (click)="clearCustomerSelection()">
+            <mat-icon>close</mat-icon>
+          </button>
+          <mat-autocomplete #customerAuto="matAutocomplete"
+                            [displayWith]="displayCustomer"
+                            (optionSelected)="onCustomerOptionSelected($event.option.value)">
+            <mat-option [value]="null">
+              <div class="cust-opt">
+                <span class="cust-opt-name">Walk-in Customer</span>
+                <span class="cust-opt-sub">Default retail customer</span>
+              </div>
             </mat-option>
-          </mat-select>
+            <mat-option *ngFor="let c of filteredCustomers; trackBy: trackByCustomer" [value]="c">
+              <div class="cust-opt-row">
+                <div class="cust-opt">
+                  <span class="cust-opt-name">{{ c.customerName }}</span>
+                  <span class="cust-opt-sub" *ngIf="c.phone">{{ c.phone }}</span>
+                </div>
+                <span *ngIf="c.currentDue > 0" class="due-badge">
+                  Due: ৳{{ c.currentDue | number:'1.0-0' }}
+                </span>
+              </div>
+            </mat-option>
+            <mat-option *ngIf="!loadingCustomers && filteredCustomers.length === 0" disabled>
+              No matching customers found
+            </mat-option>
+          </mat-autocomplete>
         </mat-form-field>
 
         <div *ngIf="selectedCustomer" class="customer-info">
