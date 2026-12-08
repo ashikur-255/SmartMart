@@ -717,6 +717,35 @@ import { ConfirmService } from '../../../core/services/confirm.service';
       padding: 0 !important;
       border-radius: 16px !important;
     }
+
+    :host-context(.dark-mode) .modal-container {
+      background: #1e293b !important;
+      color: #f1f5f9;
+    }
+    :host-context(.dark-mode) .modal-header h2,
+    :host-context(.dark-mode) .info-value,
+    :host-context(.dark-mode) .section-label {
+      color: #f8fafc !important;
+    }
+    :host-context(.dark-mode) .header-subtitle,
+    :host-context(.dark-mode) .info-label {
+      color: #94a3b8 !important;
+    }
+    :host-context(.dark-mode) .purchase-info-card,
+    :host-context(.dark-mode) .method-card,
+    :host-context(.dark-mode) .history-preview,
+    :host-context(.dark-mode) ::ng-deep .mat-mdc-text-field-wrapper {
+      background: #0f172a !important;
+      border-color: #334155 !important;
+      color: #e2e8f0 !important;
+    }
+    :host-context(.dark-mode) ::ng-deep .mat-mdc-select-panel {
+      background: #1e293b !important;
+    }
+    :host-context(.dark-mode) .modal-footer {
+      background: #0f172a !important;
+      border-top-color: #334155;
+    }
   `]
 })
 export class SupplierPaymentModalComponent implements OnInit {

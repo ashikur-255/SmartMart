@@ -491,6 +491,44 @@ import { ExportService, ExportColumn } from '../../../core/services/export.servi
       .kpi-grid { grid-template-columns: 1fr; }
       .kpi-value { font-size: 18px; }
     }
+
+    /* ─── Dark Mode ────────────────────────────────────────────── */
+    :host-context(.dark-mode) .kpi-container {
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    :host-context(.dark-mode) .kpi-header,
+    :host-context(.dark-mode) .kpi-card,
+    :host-context(.dark-mode) .alert-card,
+    :host-context(.dark-mode) .loading-state,
+    :host-context(.dark-mode) .empty-state {
+      background: #1e293b !important;
+      border-color: #334155 !important;
+      color: #f1f5f9 !important;
+    }
+    :host-context(.dark-mode) .header-left h1,
+    :host-context(.dark-mode) .kpi-card mat-card-title,
+    :host-context(.dark-mode) .kpi-value,
+    :host-context(.dark-mode) .alert-message,
+    :host-context(.dark-mode) .empty-state h3 {
+      color: #f8fafc !important;
+    }
+    :host-context(.dark-mode) .kpi-card mat-card-title mat-icon {
+      color: #818cf8 !important;
+    }
+    :host-context(.dark-mode) .header-subtitle,
+    :host-context(.dark-mode) .kpi-label,
+    :host-context(.dark-mode) .kpi-sub,
+    :host-context(.dark-mode) .empty-state p {
+      color: #94a3b8 !important;
+    }
+    :host-context(.dark-mode) .kpi-item,
+    :host-context(.dark-mode) .progress-bar {
+      background: #0f172a;
+    }
+    :host-context(.dark-mode) .alert-item {
+      border-bottom-color: #334155;
+    }
   `]
 })
 export class KpiDashboardComponent implements OnInit {

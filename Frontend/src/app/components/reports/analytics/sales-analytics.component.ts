@@ -655,6 +655,60 @@ import { ExportService, ExportColumn } from '../../../core/services/export.servi
       .forecast-amount { font-size: 24px; }
       .forecast-range .range-labels { flex-direction: column; align-items: center; }
     }
+
+    /* ─── Dark Mode ────────────────────────────────────────────── */
+    :host-context(.dark-mode) .sales-container {
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    :host-context(.dark-mode) .sales-header,
+    :host-context(.dark-mode) .summary-card,
+    :host-context(.dark-mode) .trend-card,
+    :host-context(.dark-mode) .top-products-card,
+    :host-context(.dark-mode) .peak-hours-card,
+    :host-context(.dark-mode) .category-card,
+    :host-context(.dark-mode) .forecast-card,
+    :host-context(.dark-mode) .loading-state,
+    :host-context(.dark-mode) .empty-state {
+      background: #1e293b !important;
+      border-color: #334155 !important;
+      color: #f1f5f9 !important;
+    }
+    :host-context(.dark-mode) .header-left h1,
+    :host-context(.dark-mode) .summary-card .card-value,
+    :host-context(.dark-mode) .trend-stats .stat-value,
+    :host-context(.dark-mode) .product-name,
+    :host-context(.dark-mode) .product-revenue,
+    :host-context(.dark-mode) .peak-stats .stat-value,
+    :host-context(.dark-mode) .category-value,
+    :host-context(.dark-mode) .suggestion-message,
+    :host-context(.dark-mode) .empty-state h3 {
+      color: #f8fafc !important;
+    }
+    :host-context(.dark-mode) .forecast-amount {
+      color: #93c5fd !important;
+    }
+    :host-context(.dark-mode) .header-subtitle,
+    :host-context(.dark-mode) .summary-card .card-label,
+    :host-context(.dark-mode) .product-meta,
+    :host-context(.dark-mode) .hour-label,
+    :host-context(.dark-mode) .category-name,
+    :host-context(.dark-mode) .suggestion-action,
+    :host-context(.dark-mode) .empty-state p {
+      color: #94a3b8 !important;
+    }
+    :host-context(.dark-mode) .product-item,
+    :host-context(.dark-mode) .trend-stats,
+    :host-context(.dark-mode) .peak-stats {
+      border-color: #334155;
+    }
+    :host-context(.dark-mode) .rank,
+    :host-context(.dark-mode) .hour-bar,
+    :host-context(.dark-mode) .category-bar,
+    :host-context(.dark-mode) .range-bar,
+    :host-context(.dark-mode) .suggestion {
+      background: #0f172a;
+    }
   `]
 })
 export class SalesAnalyticsComponent implements OnInit {

@@ -543,6 +543,25 @@ import { ToastService } from '../../../core/services/toast.service';
         text-align: center;
       }
     }
+
+    :host-context(.dark-mode) .modal-container {
+      background: #1e293b;
+      color: #f1f5f9;
+    }
+    :host-context(.dark-mode) .modal-header h2,
+    :host-context(.dark-mode) .section-title {
+      color: #f8fafc;
+    }
+    :host-context(.dark-mode) .header-subtitle {
+      color: #94a3b8;
+    }
+    :host-context(.dark-mode) .modal-footer {
+      border-top-color: #334155;
+    }
+    :host-context(.dark-mode) .btn-cancel {
+      border-color: #475569 !important;
+      color: #cbd5e1 !important;
+    }
   `]
 })
 export class ProductFormComponent implements OnInit {

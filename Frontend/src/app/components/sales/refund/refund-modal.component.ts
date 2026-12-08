@@ -108,6 +108,10 @@ import { SaleReturnService } from '../../../core/services/sale-expense.service';
     .form-container { padding: 16px 20px; }
     .full-width { width: 100%; margin-bottom: 12px; }
     .mat-mdc-dialog-actions { padding: 16px 20px; gap: 10px; }
+    :host-context(.dark-mode) .refund-modal { background: #1e293b; color: #f1f5f9; }
+    :host-context(.dark-mode) .modal-header h2,
+    :host-context(.dark-mode) .info-row .value { color: #f8fafc; }
+    :host-context(.dark-mode) .info-row .amount { color: #93c5fd; }
   `]
 })
 export class RefundModalComponent {

@@ -267,6 +267,25 @@ import { ToastService } from '../../core/services/toast.service';
         min-width: unset;
       }
     }
+
+    :host-context(.dark-mode) .audit-detail-container {
+      background: #1e293b;
+      color: #f1f5f9;
+    }
+    :host-context(.dark-mode) .detail-header h2,
+    :host-context(.dark-mode) .detail-row .value {
+      color: #f8fafc;
+    }
+    :host-context(.dark-mode) .detail-row .label {
+      color: #94a3b8;
+    }
+    :host-context(.dark-mode) .detail-row {
+      border-bottom-color: #334155;
+    }
+    :host-context(.dark-mode) .additional-info {
+      background: #0f172a;
+      color: #93c5fd;
+    }
   `]
 })
 export class AuditDetailComponent {

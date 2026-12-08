@@ -549,6 +549,31 @@ interface PaymentLine {
         font-size: 16px;
       }
     }
+
+    :host-context(.dark-mode) .modal-container {
+      background: #1e293b;
+      color: #f1f5f9;
+    }
+    :host-context(.dark-mode) .modal-header h2,
+    :host-context(.dark-mode) .section-title {
+      color: #f8fafc;
+    }
+    :host-context(.dark-mode) .total-amount {
+      color: #93c5fd;
+    }
+    :host-context(.dark-mode) .quick-pay-btns button {
+      border-color: #475569;
+      color: #cbd5e1;
+    }
+    :host-context(.dark-mode) .quick-pay-btns button.selected {
+      background: rgba(37, 99, 235, 0.25) !important;
+      border-color: #60a5fa !important;
+      color: #93c5fd !important;
+    }
+    :host-context(.dark-mode) .btn-cancel {
+      border-color: #475569 !important;
+      color: #cbd5e1 !important;
+    }
   `]
 })
 export class PaymentModalComponent {

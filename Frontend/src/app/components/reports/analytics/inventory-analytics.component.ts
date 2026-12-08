@@ -537,6 +537,52 @@ import { ExportService, ExportColumn } from '../../../core/services/export.servi
       .summary-card .card-value { font-size: 20px; }
       .alert-item { flex-direction: column; align-items: flex-start; }
     }
+
+    /* ─── Dark Mode ────────────────────────────────────────────── */
+    :host-context(.dark-mode) .inventory-container {
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    :host-context(.dark-mode) .inventory-header,
+    :host-context(.dark-mode) .summary-card,
+    :host-context(.dark-mode) .status-card,
+    :host-context(.dark-mode) .movement-card,
+    :host-context(.dark-mode) .alert-card,
+    :host-context(.dark-mode) .category-card,
+    :host-context(.dark-mode) .loading-state,
+    :host-context(.dark-mode) .empty-state {
+      background: #1e293b !important;
+      border-color: #334155 !important;
+      color: #f1f5f9 !important;
+    }
+    :host-context(.dark-mode) .header-left h1,
+    :host-context(.dark-mode) .summary-card .card-value,
+    :host-context(.dark-mode) .status-value,
+    :host-context(.dark-mode) .product-name,
+    :host-context(.dark-mode) .product-value,
+    :host-context(.dark-mode) .alert-message,
+    :host-context(.dark-mode) .category-value,
+    :host-context(.dark-mode) .empty-state h3 {
+      color: #f8fafc !important;
+    }
+    :host-context(.dark-mode) .header-subtitle,
+    :host-context(.dark-mode) .summary-card .card-label,
+    :host-context(.dark-mode) .status-label,
+    :host-context(.dark-mode) .product-meta,
+    :host-context(.dark-mode) .alert-product,
+    :host-context(.dark-mode) .category-name,
+    :host-context(.dark-mode) .empty-state p {
+      color: #94a3b8 !important;
+    }
+    :host-context(.dark-mode) .movement-item,
+    :host-context(.dark-mode) .alert-item {
+      border-bottom-color: #334155;
+    }
+    :host-context(.dark-mode) .rank,
+    :host-context(.dark-mode) .category-bar {
+      background: #0f172a;
+      color: #cbd5e1;
+    }
   `]
 })
 export class InventoryAnalyticsComponent implements OnInit {
