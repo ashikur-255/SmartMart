@@ -105,16 +105,22 @@
         </div>
 
         <!-- Quick POS Button -->
-        <button mat-raised-button color="primary" class="pos-quick-btn" (click)="navigate('/pos')">
+        <button type="button" class="pos-quick-btn" (click)="navigate('/pos')" matTooltip="Open POS Terminal">
           <mat-icon>point_of_sale</mat-icon>
-          <span>POS</span>
+          <span class="pos-btn-label">POS</span>
         </button>
 
-        <!-- User Menu -->
-        <button mat-button [matMenuTriggerFor]="userMenu" class="user-btn" [class.dark-mode]="darkMode">
-          <div class="user-avatar">{{ getInitial() }}</div>
-          <span class="user-name" [class.dark-mode]="darkMode">{{ fullName }}</span>
-          <mat-icon>arrow_drop_down</mat-icon>
+        <!-- User Menu Pill -->
+        <button type="button" [matMenuTriggerFor]="userMenu" class="user-btn" [class.dark-mode]="darkMode">
+          <span class="user-avatar">
+            {{ getInitial() }}
+            <span class="status-dot"></span>
+          </span>
+          <span class="user-meta">
+            <span class="user-name" [class.dark-mode]="darkMode">{{ fullName }}</span>
+            <span class="user-role">{{ isAdmin ? 'Administrator' : 'Cashier' }}</span>
+          </span>
+          <mat-icon class="user-chevron">keyboard_arrow_down</mat-icon>
         </button>
 
         <mat-menu #userMenu="matMenu" class="user-menu">
