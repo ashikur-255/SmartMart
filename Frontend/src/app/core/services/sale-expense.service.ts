@@ -107,7 +107,7 @@ export class SaleReturnService {
   }
 
   // ─── Create return ────────────────────────────────────────
-  create(dto: CreateSaleReturn): Observable<ApiResponse<SaleReturnResponse>> {
+  create(dto: CreateSaleReturn | any): Observable<ApiResponse<SaleReturnResponse>> {
     return this.api.post<ApiResponse<SaleReturnResponse>>('salereturn', dto);
   }
 

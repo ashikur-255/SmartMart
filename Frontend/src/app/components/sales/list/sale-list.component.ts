@@ -234,9 +234,10 @@ export class SaleListComponent implements OnInit, AfterViewInit {
     }
 
     const dialogRef = this.dialog.open(SaleReturnModalComponent, {
-      width: '720px',
+      width: '680px',
       maxWidth: '95vw',
-      data: { saleId: sale.saleId },
+      maxHeight: '90vh',
+      data: { saleId: sale.saleId, invoiceNo: sale.invoiceNo },
       panelClass: 'custom-dialog-panel'
     });
 

@@ -1,83 +1,117 @@
 /* src/app/components/sales/return/sale-return-modal.component.css */
 
 .return-modal {
-  min-width: 460px;
-  max-width: 95vw;
-  padding: 8px 0;
+  padding: 20px 24px;
+  min-width: 500px;
+  max-width: 680px;
 }
 
-/* ─── Header ────────────────────────────────────── */
 .modal-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  padding: 0 24px 8px;
+  align-items: center;
+  padding-bottom: 14px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #e11d48 0%, #dc2626 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .modal-header h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #1a237e;
-}
-
-.modal-header h2 mat-icon {
-  color: #d32f2f;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .sub {
-  color: #94a3b8;
-  font-size: 0.85rem;
+  color: #64748b;
+  font-size: 13px;
   margin-top: 2px;
 }
 
-/* ─── Content ───────────────────────────────────── */
-.mat-mdc-dialog-content {
-  padding: 16px 24px !important;
-  max-height: 70vh;
+.close-btn {
+  color: #64748b;
 }
 
-.center-box {
-  text-align: center;
-  padding: 30px 0;
-  color: #94a3b8;
+.modal-body {
+  padding: 16px 0;
+  max-height: calc(85vh - 160px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.center-box p {
-  margin-top: 12px;
+.invoice-picker {
+  width: 100%;
 }
 
+.center-box,
 .empty-box {
   text-align: center;
-  padding: 30px 0;
-  color: #94a3b8;
+  padding: 32px 0;
+  color: #64748b;
+}
+
+.center-box mat-spinner {
+  margin: 0 auto;
 }
 
 .empty-box mat-icon {
-  font-size: 48px;
-  width: 48px;
-  height: 48px;
+  font-size: 44px;
+  width: 44px;
+  height: 44px;
   color: #cbd5e1;
 }
 
-.empty-box p {
-  margin-top: 8px;
+.lines-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f8fafc;
 }
 
-/* ─── Return Lines ──────────────────────────────── */
+.lines-title {
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #475569;
+  border-bottom: 1px solid #e2e8f0;
+}
+
 .return-line {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid #f1f5f9;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: background 0.2s;
 }
 
 .return-line:last-child {
   border-bottom: none;
+}
+
+.return-line.active-line {
+  background: #fff1f2;
 }
 
 .line-info {
@@ -87,53 +121,89 @@
 
 .line-name {
   font-weight: 600;
-  font-size: 0.92rem;
-  color: #1a237e;
+  font-size: 14px;
+  color: #0f172a;
 }
 
 .line-sub {
-  font-size: 0.78rem;
-  color: #94a3b8;
+  font-size: 12px;
+  color: #64748b;
   margin-top: 2px;
 }
 
-.qty-field {
-  width: 110px;
+.qty-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 2px;
 }
 
-.qty-field ::ng-deep .mat-mdc-form-field-infix {
-  padding-top: 6px;
-  padding-bottom: 6px;
+.step-btn {
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+  padding: 0 !important;
 }
 
-/* ─── Form ───────────────────────────────────────── */
-.form-row {
-  margin-top: 14px;
+.step-btn mat-icon {
+  font-size: 17px;
+  width: 17px;
+  height: 17px;
+}
+
+.qty-input {
+  width: 44px;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: #0f172a;
+  outline: none;
+}
+
+.line-refund {
+  min-width: 72px;
+  text-align: right;
+  font-weight: 700;
+  font-size: 14px;
+  color: #dc2626;
+}
+
+.fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .full {
   width: 100%;
 }
 
-/* ─── Preview ────────────────────────────────────── */
+.note-field {
+  margin-top: 2px;
+}
+
 .preview-box {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 14px 18px;
-  margin-top: 14px;
+  border-radius: 12px;
+  padding: 14px 16px;
 }
 
 .preview-row {
   display: flex;
   justify-content: space-between;
-  font-size: 0.85rem;
+  font-size: 13.5px;
   color: #475569;
   padding: 4px 0;
 }
 
 .preview-row .amount {
-  font-weight: 600;
+  font-weight: 700;
   color: #0f172a;
 }
 
@@ -144,65 +214,88 @@
   align-items: center;
   gap: 6px;
   font-weight: 700;
-  color: #c62828;
+  color: #dc2626;
 }
 
 .preview-row.cash-refund mat-icon {
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
+  font-size: 19px;
+  width: 19px;
+  height: 19px;
 }
 
 .preview-row.cash-refund .amount {
-  font-size: 1rem;
+  font-size: 16px;
+  color: #dc2626;
   margin-left: auto;
 }
 
-/* ─── Actions ────────────────────────────────────── */
-.mat-mdc-dialog-actions {
-  padding: 12px 24px 16px !important;
-  border-top: 1px solid #e2e8f0;
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
   gap: 10px;
+  padding-top: 14px;
 }
 
-.mat-mdc-dialog-actions button {
-  min-width: 120px;
+.btn-cancel {
+  border-radius: 8px !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
 }
 
-.mat-mdc-dialog-actions button mat-spinner {
-  display: inline-block;
-  margin-right: 8px;
+.btn-confirm {
+  background: linear-gradient(135deg, #e11d48 0%, #dc2626 100%) !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 18px !important;
 }
 
-/* ─── Responsive ────────────────────────────────── */
+/* Dark Mode */
+:host-context(.dark-mode) .return-modal {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+:host-context(.dark-mode) .modal-header h2,
+:host-context(.dark-mode) .line-name,
+:host-context(.dark-mode) .qty-input,
+:host-context(.dark-mode) .preview-row .amount {
+  color: #f8fafc;
+}
+
+:host-context(.dark-mode) .sub,
+:host-context(.dark-mode) .line-sub,
+:host-context(.dark-mode) .lines-title,
+:host-context(.dark-mode) .preview-row {
+  color: #94a3b8;
+}
+
+:host-context(.dark-mode) .lines-card,
+:host-context(.dark-mode) .preview-box,
+:host-context(.dark-mode) .qty-control {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+:host-context(.dark-mode) .return-line {
+  background: #1e293b;
+  border-bottom-color: #334155;
+}
+
+:host-context(.dark-mode) .return-line.active-line {
+  background: rgba(225, 29, 72, 0.14);
+}
+
+:host-context(.dark-mode) .btn-cancel {
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+
 @media (max-width: 600px) {
-  .return-modal {
-    min-width: unset;
-    width: 100%;
-  }
-
-  .modal-header {
-    padding: 0 16px 8px;
-  }
-
-  .mat-mdc-dialog-content {
-    padding: 12px 16px !important;
-  }
-
-  .return-line {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .qty-field {
-    width: 100%;
-  }
-
-  .mat-mdc-dialog-actions {
-    flex-direction: column;
-  }
-
-  .mat-mdc-dialog-actions button {
-    width: 100%;
-  }
+  .return-modal { min-width: unset; max-width: 100%; padding: 16px; }
+  .fields-grid { grid-template-columns: 1fr; }
+  .return-line { flex-wrap: wrap; }
 }

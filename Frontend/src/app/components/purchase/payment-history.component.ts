@@ -42,40 +42,52 @@ import { ToastService } from '../../core/services/toast.service';
             <mat-icon>payments</mat-icon>
           </div>
           <div>
-            <h2>Payment History</h2>
-            <p class="header-subtitle" *ngIf="!purchaseId">All supplier payments</p>
-            <p class="header-subtitle" *ngIf="purchaseId">Payment history for purchase #{{ purchaseId }}</p>
+            <div class="title-row">
+              <h2>Payment History</h2>
+              <span class="count-badge">{{ totalCount }} {{ totalCount === 1 ? 'payment' : 'payments' }}</span>
+            </div>
+            <p class="header-subtitle" *ngIf="!purchaseId">All supplier payment records &amp; settlements</p>
+            <p class="header-subtitle" *ngIf="purchaseId">Payment ledger for Purchase #{{ purchaseId }}</p>
           </div>
         </div>
         <div class="header-right">
-          <span class="count-badge">{{ totalCount }} payments</span>
-          <button mat-stroked-button (click)="goBack()">
+          <button mat-stroked-button class="btn-outline" (click)="goBack()">
             <mat-icon>arrow_back</mat-icon> Back
           </button>
           <button mat-raised-button class="btn-primary" (click)="loadPayments()" [disabled]="loading">
-            <mat-icon>refresh</mat-icon> Refresh
+            <mat-icon [class.spin]="loading">refresh</mat-icon> Refresh
           </button>
         </div>
       </div>
 
       <!-- Stats -->
       <div class="stats-grid">
-        <div class="stat-card">
+        <div class="stat-card accent-indigo">
+          <div class="stat-icon indigo"><mat-icon>receipt_long</mat-icon></div>
           <div class="stat-info">
             <span class="stat-label">Total Payments</span>
-            <span class="stat-value">{{ totalCount }}</span>
+            <span class="stat-value">{{ dataSource.filteredData.length }}</span>
           </div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card accent-emerald">
+          <div class="stat-icon emerald"><mat-icon>payments</mat-icon></div>
           <div class="stat-info">
-            <span class="stat-label">Total Amount</span>
-            <span class="stat-value paid">৳{{ totalAmount | number:'1.0-2' }}</span>
+            <span class="stat-label">Total Paid Amount</span>
+            <span class="stat-value paid">৳{{ filteredTotalAmount | number:'1.0-2' }}</span>
           </div>
         </div>
-        <div class="stat-card" *ngIf="purchaseId">
+        <div class="stat-card accent-blue" *ngIf="purchaseId">
+          <div class="stat-icon blue"><mat-icon>tag</mat-icon></div>
           <div class="stat-info">
-            <span class="stat-label">Purchase #</span>
-            <span class="stat-value">{{ purchaseId }}</span>
+            <span class="stat-label">Purchase ID</span>
+            <span class="stat-value">#{{ purchaseId }}</span>
+          </div>
+        </div>
+        <div class="stat-card accent-purple" *ngIf="!purchaseId">
+          <div class="stat-icon purple"><mat-icon>storefront</mat-icon></div>
+          <div class="stat-info">
+            <span class="stat-label">Suppliers Paid</span>
+            <span class="stat-value">{{ uniqueSupplierCount }}</span>
           </div>
         </div>
       </div>
@@ -115,98 +127,107 @@ import { ToastService } from '../../core/services/toast.service';
 
       <!-- Table -->
       <div class="table-wrap" *ngIf="!loading">
-        
-        <!-- Show count -->
-        <div class="table-header-info" *ngIf="dataSource.data.length > 0">
-          <span>✅ Showing {{ dataSource.data.length }} payment(s)</span>
+        <div class="table-header-info" *ngIf="dataSource.filteredData.length > 0">
+          <mat-icon>check_circle</mat-icon>
+          <span>Showing <strong>{{ dataSource.filteredData.length }}</strong> payment record(s)</span>
         </div>
 
-        <!-- ✅ Fixed: Add mat-table with proper column definitions -->
-        <table mat-table [dataSource]="dataSource" matSort class="modern-table">
+        <div class="table-scroll">
+          <table mat-table [dataSource]="dataSource" matSort class="modern-table">
 
-          <!-- Purchase No Column -->
-          <ng-container matColumnDef="purchaseNo">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Purchase #</th>
-            <td mat-cell *matCellDef="let p">
-              <span class="purchase-id">{{ p.purchaseNo || 'N/A' }}</span>
-            </td>
-          </ng-container>
+            <!-- Purchase No Column -->
+            <ng-container matColumnDef="purchaseNo">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Purchase #</th>
+              <td mat-cell *matCellDef="let p">
+                <button type="button" class="purchase-link" (click)="viewPurchase(p)">
+                  {{ p.purchaseNo || ('PUR-' + (p.purchaseId || 'N/A')) }}
+                </button>
+              </td>
+            </ng-container>
 
-          <!-- Supplier Name Column -->
-          <ng-container matColumnDef="supplierName">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Supplier</th>
-            <td mat-cell *matCellDef="let p">{{ p.supplierName || 'N/A' }}</td>
-          </ng-container>
-
-          <!-- Payment Date Column -->
-          <ng-container matColumnDef="paymentDate">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Date</th>
-            <td mat-cell *matCellDef="let p">
-              <span class="date-cell">
-                <mat-icon>calendar_today</mat-icon>
-                {{ p.paymentDate | date:'dd MMM yyyy, hh:mm a' }}
-              </span>
-            </td>
-          </ng-container>
-
-          <!-- Amount Column -->
-          <ng-container matColumnDef="amount">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Amount</th>
-            <td mat-cell *matCellDef="let p" class="total-amount">৳{{ p.amount | number:'1.0-2' }}</td>
-          </ng-container>
-
-          <!-- Payment Method Column -->
-          <ng-container matColumnDef="paymentMethod">
-            <th mat-header-cell *matHeaderCellDef>Method</th>
-            <td mat-cell *matCellDef="let p">
-              <mat-chip [color]="getMethodColor(p.paymentMethod)" selected size="small">
-                {{ getMethodLabel(p.paymentMethod) }}
-              </mat-chip>
-            </td>
-          </ng-container>
-
-          <!-- Transaction Ref Column -->
-          <ng-container matColumnDef="transactionRef">
-            <th mat-header-cell *matHeaderCellDef>Transaction</th>
-            <td mat-cell *matCellDef="let p">{{ p.transactionRef || '—' }}</td>
-          </ng-container>
-
-          <!-- Note Column -->
-          <ng-container matColumnDef="note">
-            <th mat-header-cell *matHeaderCellDef>Note</th>
-            <td mat-cell *matCellDef="let p">{{ p.note || '—' }}</td>
-          </ng-container>
-
-          <!-- ✅ Fixed: Header and Row definitions -->
-          <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-          <mat-row *matRowDef="let row; columns: displayedColumns" class="table-row"></mat-row>
-
-          <!-- No Data Row -->
-          <tr class="mat-row" *matNoDataRow>
-            <td class="mat-cell" [attr.colspan]="displayedColumns.length">
-              <div class="empty-state">
-                <div class="empty-icon">
-                  <mat-icon>payments</mat-icon>
+            <!-- Supplier Name Column -->
+            <ng-container matColumnDef="supplierName">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Supplier</th>
+              <td mat-cell *matCellDef="let p">
+                <div class="supplier-cell">
+                  <mat-icon class="cell-icon">storefront</mat-icon>
+                  <span>{{ p.supplierName || 'N/A' }}</span>
                 </div>
-                <p>No payments found</p>
-                <span>No payment history available</span>
-              </div>
-            </td>
-          </tr>
+              </td>
+            </ng-container>
 
-        </table>
+            <!-- Payment Date Column -->
+            <ng-container matColumnDef="paymentDate">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Date &amp; Time</th>
+              <td mat-cell *matCellDef="let p">
+                <span class="date-cell">
+                  <mat-icon class="cell-icon">calendar_today</mat-icon>
+                  {{ p.paymentDate | date:'dd MMM yyyy, hh:mm a' }}
+                </span>
+              </td>
+            </ng-container>
 
-        <mat-paginator 
+            <!-- Amount Column -->
+            <ng-container matColumnDef="amount">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header class="num-col">Amount</th>
+              <td mat-cell *matCellDef="let p" class="num-col total-amount">৳{{ p.amount | number:'1.0-2' }}</td>
+            </ng-container>
+
+            <!-- Payment Method Column -->
+            <ng-container matColumnDef="paymentMethod">
+              <th mat-header-cell *matHeaderCellDef>Method</th>
+              <td mat-cell *matCellDef="let p">
+                <span class="method-pill" [ngClass]="'method-' + (p.paymentMethod || 1)">
+                  {{ getMethodLabel(p.paymentMethod) }}
+                </span>
+              </td>
+            </ng-container>
+
+            <!-- Transaction Ref Column -->
+            <ng-container matColumnDef="transactionRef">
+              <th mat-header-cell *matHeaderCellDef>Transaction Ref</th>
+              <td mat-cell *matCellDef="let p">
+                <span class="ref-text">{{ p.transactionRef || '—' }}</span>
+              </td>
+            </ng-container>
+
+            <!-- Note Column -->
+            <ng-container matColumnDef="note">
+              <th mat-header-cell *matHeaderCellDef>Note</th>
+              <td mat-cell *matCellDef="let p">
+                <span class="note-text">{{ p.note || '—' }}</span>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns" class="table-row"></tr>
+
+            <!-- No Data Row -->
+            <tr class="mat-row" *matNoDataRow>
+              <td class="mat-cell" [attr.colspan]="displayedColumns.length">
+                <div class="empty-state">
+                  <div class="empty-icon">
+                    <mat-icon>payments</mat-icon>
+                  </div>
+                  <p>No payments found</p>
+                  <span>Try clearing search filters or check another purchase order</span>
+                </div>
+              </td>
+            </tr>
+
+          </table>
+        </div>
+
+        <mat-paginator
           [pageSizeOptions]="[5, 10, 25, 50]"
           [pageSize]="10"
-          [length]="totalCount"
           showFirstLastButtons>
         </mat-paginator>
       </div>
     </div>
   `,
   styles: [`
-    .page-wrapper { padding: 24px; background: #f0f4f8; min-height: 100vh; }
+    .page-wrapper { padding: 24px; max-width: 1440px; margin: 0 auto; background: #f1f5f9; min-height: calc(100vh - 64px); }
 
     .page-header {
       display: flex;
@@ -215,8 +236,9 @@ import { ToastService } from '../../core/services/toast.service';
       background: white;
       padding: 20px 24px;
       border-radius: 16px;
-      margin-bottom: 24px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+      margin-bottom: 20px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
       flex-wrap: wrap;
       gap: 16px;
     }
@@ -227,14 +249,23 @@ import { ToastService } from '../../core/services/toast.service';
       gap: 16px;
     }
 
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .header-icon {
-      width: 48px;
-      height: 48px;
-      background: linear-gradient(135deg, #0d47a1, #1565c0);
-      border-radius: 12px;
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      border-radius: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.25);
+      flex-shrink: 0;
     }
 
     .header-icon mat-icon {
@@ -252,94 +283,133 @@ import { ToastService } from '../../core/services/toast.service';
     }
 
     .header-subtitle {
-      margin: 2px 0 0 0;
-      font-size: 13px;
+      margin: 4px 0 0;
+      font-size: 13.5px;
       color: #64748b;
     }
 
     .header-right {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .count-badge {
-      background: #f1f5f9;
-      color: #0f172a;
-      padding: 6px 16px;
-      border-radius: 20px;
-      font-size: 13px;
+      background: #eef2ff;
+      color: #4338ca;
+      border: 1px solid #c7d2fe;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
       font-weight: 600;
     }
 
+    .btn-outline {
+      height: 40px;
+      border-radius: 10px !important;
+      font-weight: 600 !important;
+    }
+
     .btn-primary {
-      background: #0d47a1 !important;
+      background: linear-gradient(135deg, #4f46e5, #6366f1) !important;
       color: white !important;
-      border-radius: 10px;
-      padding: 0 20px;
-      height: 44px;
-      font-weight: 500;
+      border-radius: 10px !important;
+      padding: 0 20px !important;
+      height: 40px;
+      font-weight: 600 !important;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25) !important;
     }
 
-    .btn-primary:hover {
-      background: #072a5e !important;
-    }
-
+    .btn-primary ::ng-deep .mdc-button__label,
     .btn-primary mat-icon {
-      margin-right: 6px;
+      color: #ffffff !important;
     }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 1s linear infinite; }
 
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 16px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
 
     .stat-card {
       background: white;
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 18px 20px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
       border: 1px solid #e2e8f0;
-      transition: all 0.3s;
+      transition: transform 0.2s, box-shadow 0.2s;
     }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+    }
+    .stat-card.accent-indigo::before { background: linear-gradient(90deg, #4f46e5, #6366f1); }
+    .stat-card.accent-emerald::before { background: linear-gradient(90deg, #059669, #10b981); }
+    .stat-card.accent-blue::before { background: linear-gradient(90deg, #2563eb, #3b82f6); }
+    .stat-card.accent-purple::before { background: linear-gradient(90deg, #7c3aed, #a855f7); }
 
     .stat-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
     }
+
+    .stat-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .stat-icon.indigo { background: #eef2ff; color: #4f46e5; }
+    .stat-icon.emerald { background: #dcfce7; color: #16a34a; }
+    .stat-icon.blue { background: #eff6ff; color: #2563eb; }
+    .stat-icon.purple { background: #f3e8ff; color: #7c3aed; }
 
     .stat-info {
       display: flex;
       flex-direction: column;
+      gap: 2px;
     }
 
     .stat-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: #94a3b8;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #64748b;
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
 
     .stat-value {
-      font-size: 20px;
-      font-weight: 700;
+      font-size: 22px;
+      font-weight: 800;
       color: #0f172a;
     }
 
     .stat-value.paid {
-      color: #2e7d32;
+      color: #16a34a;
     }
 
     .filter-bar {
       background: white;
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 16px 20px;
       margin-bottom: 20px;
       border: 1px solid #e2e8f0;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
 
     .filter-row {
@@ -351,92 +421,171 @@ import { ToastService } from '../../core/services/toast.service';
 
     .filter-search {
       flex: 2;
-      min-width: 200px;
+      min-width: 220px;
     }
 
     .filter-status {
       flex: 0.8;
-      min-width: 140px;
+      min-width: 160px;
     }
 
     .reset-btn {
-      border-color: #e2e8f0 !important;
-      color: #64748b !important;
-      height: 48px;
-      padding: 0 20px;
+      border-color: #cbd5e1 !important;
+      color: #475569 !important;
+      height: 44px;
+      padding: 0 18px;
       border-radius: 10px !important;
+      font-weight: 600 !important;
     }
 
     .reset-btn:hover {
-      background: #f1f5f9 !important;
+      background: #f8fafc !important;
     }
 
     .table-wrap {
       background: white;
-      border-radius: 12px;
+      border-radius: 16px;
       overflow: hidden;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
       border: 1px solid #e2e8f0;
     }
 
     .table-header-info {
-      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
       background: #f0fdf4;
       border-bottom: 1px solid #dcfce7;
-      color: #16a34a;
+      color: #15803d;
       font-weight: 500;
-      font-size: 14px;
+      font-size: 13.5px;
+    }
+
+    .table-header-info mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
     }
 
     .modern-table {
       width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+      background: transparent;
     }
 
-    ::ng-deep .modern-table th.mat-header-cell {
-      background: #f8fafc !important;
-      color: #0f172a !important;
-      font-weight: 600 !important;
-      font-size: 11px !important;
-      padding: 14px 16px !important;
-      border-bottom: 2px solid #e2e8f0;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    .modern-table .mat-mdc-header-row {
+      background: #f8fafc;
+      height: 48px;
     }
 
-    ::ng-deep .modern-table td.mat-cell {
+    .modern-table .mat-mdc-header-cell {
+      color: #475569 !important;
+      font-weight: 700 !important;
+      font-size: 12px !important;
       padding: 12px 16px !important;
-      font-size: 13px;
-      color: #1a2332;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid #e2e8f0 !important;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
     }
 
-    ::ng-deep .table-row:hover td {
+    .modern-table .mat-mdc-cell {
+      padding: 14px 16px !important;
+      font-size: 14px;
+      color: #1e293b;
+      border-bottom: 1px solid #f1f5f9 !important;
+      vertical-align: middle;
+    }
+
+    .table-row:hover td {
       background: #f8fafc;
     }
 
-    .purchase-id {
-      font-weight: 600;
-      color: #0d47a1;
+    .purchase-link {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      font-family: 'Cascadia Code', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      color: #4f46e5;
     }
 
+    .purchase-link:hover {
+      text-decoration: underline;
+    }
+
+    .supplier-cell,
     .date-cell {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 4px;
-      color: #64748b;
-      font-size: 12px;
+      gap: 7px;
     }
 
-    .date-cell mat-icon {
+    .cell-icon {
       font-size: 16px;
       width: 16px;
       height: 16px;
       color: #94a3b8;
+      flex-shrink: 0;
+    }
+
+    .supplier-cell {
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .date-cell {
+      color: #64748b;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .num-col {
+      text-align: right !important;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .modern-table .mat-mdc-header-cell.num-col ::ng-deep .mat-sort-header-container {
+      justify-content: flex-end;
     }
 
     .total-amount {
+      font-weight: 700;
+      color: #16a34a !important;
+    }
+
+    .method-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
       font-weight: 600;
-      color: #0d47a1;
+      background: #eff6ff;
+      color: #2563eb;
+      white-space: nowrap;
+    }
+
+    .method-pill.method-0,
+    .method-pill.method-1 { background: #ecfdf5; color: #059669; }
+    .method-pill.method-2 { background: #eff6ff; color: #2563eb; }
+    .method-pill.method-3 { background: #fdf2f8; color: #db2777; }
+    .method-pill.method-4 { background: #fff7ed; color: #ea580c; }
+    .method-pill.method-5 { background: #f5f3ff; color: #7c3aed; }
+
+    .ref-text,
+    .note-text {
+      color: #475569;
+      font-size: 13.5px;
     }
 
     .loading-state {
@@ -508,15 +657,32 @@ import { ToastService } from '../../core/services/toast.service';
       background: #1e293b !important; border-color: #334155 !important; color: #e2e8f0 !important;
     }
     :host-context(.dark-mode) .header-left h2,
-    :host-context(.dark-mode) .stat-value { color: #f8fafc !important; }
+    :host-context(.dark-mode) .stat-value,
+    :host-context(.dark-mode) .supplier-cell { color: #f8fafc !important; }
     :host-context(.dark-mode) .header-subtitle,
-    :host-context(.dark-mode) .stat-label { color: #94a3b8 !important; }
+    :host-context(.dark-mode) .stat-label,
+    :host-context(.dark-mode) .date-cell,
+    :host-context(.dark-mode) .ref-text,
+    :host-context(.dark-mode) .note-text { color: #94a3b8 !important; }
+    :host-context(.dark-mode) .modern-table .mat-mdc-header-row { background: #0f172a !important; }
+    :host-context(.dark-mode) .modern-table .mat-mdc-header-cell { color: #cbd5e1 !important; border-bottom-color: #334155 !important; }
+    :host-context(.dark-mode) .modern-table .mat-mdc-cell { color: #e2e8f0 !important; border-bottom-color: #334155 !important; }
+    :host-context(.dark-mode) .table-row:hover td { background: rgba(255, 255, 255, 0.04) !important; }
+    :host-context(.dark-mode) .purchase-link { color: #818cf8; }
+    :host-context(.dark-mode) .count-badge { background: rgba(99, 102, 241, 0.18); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.35); }
+    :host-context(.dark-mode) .table-header-info { background: rgba(16, 185, 129, 0.12); border-bottom-color: rgba(16, 185, 129, 0.25); color: #34d399; }
+    :host-context(.dark-mode) .btn-outline,
+    :host-context(.dark-mode) .reset-btn { border-color: #475569 !important; color: #e2e8f0 !important; }
   `]
 })
-export class PaymentHistoryComponent implements OnInit, AfterViewInit {
+export class PaymentHistoryComponent implements OnInit {
   @Input() purchaseId?: number;
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
-  @ViewChild(MatSort) sort!: MatSort;
+  @ViewChild(MatPaginator) set paginator(p: MatPaginator) {
+    if (p) this.dataSource.paginator = p;
+  }
+  @ViewChild(MatSort) set sort(s: MatSort) {
+    if (s) this.dataSource.sort = s;
+  }
 
   allPayments: any[] = [];
   dataSource = new MatTableDataSource<any>([]);
@@ -541,11 +707,6 @@ export class PaymentHistoryComponent implements OnInit, AfterViewInit {
       this.purchaseId = Number(paramId);
     }
     this.loadPayments();
-  }
-
-  ngAfterViewInit(): void {
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
   }
 
   loadPayments(): void {
@@ -585,6 +746,21 @@ export class PaymentHistoryComponent implements OnInit, AfterViewInit {
     this.dataSource.data = filtered;
     if (this.dataSource.paginator) {
       this.dataSource.paginator.firstPage();
+    }
+  }
+
+  get filteredTotalAmount(): number {
+    return this.dataSource.filteredData.reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
+  }
+
+  get uniqueSupplierCount(): number {
+    return new Set(this.dataSource.filteredData.map((p: any) => p.supplierName).filter(Boolean)).size;
+  }
+
+  viewPurchase(p: any): void {
+    const id = p?.purchaseId || this.purchaseId;
+    if (id) {
+      this.router.navigate(['/purchase', id]);
     }
   }
 
