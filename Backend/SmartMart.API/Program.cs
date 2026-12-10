@@ -52,6 +52,17 @@ static async Task SeedAdminUserAsync(WebApplication app)
     var db = scope.ServiceProvider.GetRequiredService<SmartMart.Infrastructure.Data.AppDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<SmartMart.Application.Interfaces.Auth.IPasswordHasher>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+    var rawConn = config.GetConnectionString("DefaultConnection") ?? "";
+    try
+    {
+        var csb = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(rawConn);
+        logger.LogInformation("Connecting to SQL Server: {Server} | Database: {Database}", csb.DataSource, csb.InitialCatalog);
+    }
+    catch
+    {
+        logger.LogWarning("DefaultConnection string could not be parsed.");
+    }
 
     // Ensure database is ready & EF Core migrations are applied (supports fresh Docker SQL Server startup)
     for (var attempt = 1; attempt <= 10; attempt++)
