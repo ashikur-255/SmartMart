@@ -21,7 +21,7 @@ var app = builder.Build();
 // ── Middleware Pipeline ────────────────────────────
 app.UseMiddleware<ExceptionMiddleware>();   // সবার আগে — সব error catch করবে
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("EnableSwagger"))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
@@ -31,6 +31,9 @@ app.UseCors("AllowAll");
 
 app.UseAuthentication();   // ⚠️ Authorization এর আগে অবশ্যই Authentication লাগবে
 app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }))
+    .AllowAnonymous();
 
 app.MapControllers();
 
@@ -48,6 +51,22 @@ static async Task SeedAdminUserAsync(WebApplication app)
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<SmartMart.Infrastructure.Data.AppDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<SmartMart.Application.Interfaces.Auth.IPasswordHasher>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    // Ensure database is ready & EF Core migrations are applied (supports fresh Docker SQL Server startup)
+    for (var attempt = 1; attempt <= 10; attempt++)
+    {
+        try
+        {
+            await db.Database.MigrateAsync();
+            break;
+        }
+        catch (Exception ex) when (attempt < 10)
+        {
+            logger.LogWarning(ex, "Database not ready yet (attempt {Attempt}/10). Retrying in 3s...", attempt);
+            await Task.Delay(TimeSpan.FromSeconds(3));
+        }
+    }
 
     // ── Seed Default Roles ──
     string[] defaultRoles = { "Admin", "Manager", "Cashier", "User" };

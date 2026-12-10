@@ -1,16 +1,27 @@
-cat <<EOT > .gitignore
-# Frontend
+# Dependencies & Build Outputs
 **/node_modules/
+**/.angular/
 **/dist/
 **/build/
 
-# Backend (.NET)
+# .NET / Visual Studio
 **/.vs/
 **/bin/
 **/obj/
 *.user
+*.suo
+*.cache
 
-# Environment & Local files
-**/.env
-**/.env.local
-EOT
+# Logs & Runtime
+logs/
+*.log
+npm-debug.log*
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+!Frontend/src/environments/environment*.ts
+
+# Docker publish artifacts
+publish/
