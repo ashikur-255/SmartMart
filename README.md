@@ -43,3 +43,4 @@ Defined in `.github/workflows/ci-cd.yml`:
 - **`backend`**: Restores, builds (`Release`), and publishes `SmartMart.API`.
 - **`frontend`**: Installs dependencies (`npm ci`) and builds the production Angular bundle (`npm run build`).
 - **`docker`**: Validates `docker compose config`, builds both `Backend/Dockerfile` and `Frontend/Dockerfile`, and publishes images to GitHub Container Registry (`ghcr.io`) on pushes to `main`.
+
