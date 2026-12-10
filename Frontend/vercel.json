@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://smartmart-api-jelj.onrender.com/api/$1"
+    },
+    {
+      "source": "/swagger/(.*)",
+      "destination": "https://smartmart-api-jelj.onrender.com/swagger/$1"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
