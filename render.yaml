@@ -5,7 +5,7 @@ services:
     region: singapore
     plan: free
     dockerfilePath: ./Backend/Dockerfile
-    dockerContext: ./Backend
+    dockerContext: .
     healthCheckPath: /health
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
@@ -27,7 +27,8 @@ services:
     region: singapore
     plan: free
     dockerfilePath: ./Frontend/Dockerfile
-    dockerContext: ./Frontend
+    dockerContext: .
     envVars:
       - key: BACKEND_URL
         sync: false
+

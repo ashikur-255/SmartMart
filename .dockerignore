@@ -1,0 +1,14 @@
+.git
+.github
+.vscode
+.vs
+**/node_modules
+**/dist
+**/.angular
+**/bin
+**/obj
+**/*.user
+logs
+publish
+.env
+*.md

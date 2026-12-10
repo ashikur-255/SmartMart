@@ -101,7 +101,7 @@ jobs:
       - name: Build and push Backend Docker image
         uses: docker/build-push-action@v6
         with:
-          context: ./Backend
+          context: .
           file: ./Backend/Dockerfile
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: |
@@ -113,7 +113,7 @@ jobs:
       - name: Build and push Frontend Docker image
         uses: docker/build-push-action@v6
         with:
-          context: ./Frontend
+          context: .
           file: ./Frontend/Dockerfile
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: |
