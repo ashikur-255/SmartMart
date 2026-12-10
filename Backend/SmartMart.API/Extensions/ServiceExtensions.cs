@@ -33,7 +33,8 @@ namespace SmartMart.API.Extensions
         public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration config)
         {
             services.AddDbContext<AppDbContext>(opt =>
-                opt.UseSqlServer(config.GetConnectionString("DefaultConnection")));
+                opt.UseSqlServer(config.GetConnectionString("DefaultConnection"))
+                   .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
             return services;
         }
 
