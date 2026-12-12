@@ -119,7 +119,8 @@ export class ProductListComponent implements OnInit {
 
   openForm(product?: Product): void {
     const ref = this.dialog.open(ProductFormComponent, {
-      width: 'min(94vw, 800px)',
+      width: 'min(95vw, 980px)',
+      maxWidth: '95vw',
       maxHeight: '92vh',
       disableClose: true,
       panelClass: 'product-form-dialog',

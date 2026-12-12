@@ -9,7 +9,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ProductService } from '../../../core/services/product.service';
 import { MasterService } from '../../../core/services/master.service';
@@ -22,517 +21,1250 @@ import { ToastService } from '../../../core/services/toast.service';
     CommonModule, ReactiveFormsModule, MatDialogModule,
     MatButtonModule, MatIconModule, MatFormFieldModule,
     MatInputModule, MatSelectModule, MatCheckboxModule,
-    MatDividerModule, MatProgressSpinnerModule
+    MatProgressSpinnerModule
   ],
   template: `
-    <div class="modal-container">
+    <div class="pf-shell" [class.is-edit]="isEdit">
 
-      <!-- ─── Header ──────────────────────────────────────────── -->
-      <div class="modal-header">
-        <div class="header-left">
-          <div class="header-icon" [class.edit]="isEdit">
-            <mat-icon>{{ isEdit ? 'edit' : 'add_box' }}</mat-icon>
+      <!-- ─── Premium Header ──────────────────────────────────── -->
+      <header class="pf-header">
+        <div class="pf-header-left">
+          <div class="pf-header-icon" [class.edit]="isEdit">
+            <mat-icon>{{ isEdit ? 'edit_note' : 'inventory_2' }}</mat-icon>
           </div>
-          <div>
-            <h2>{{ isEdit ? 'Edit Product' : 'Add New Product' }}</h2>
-            <p class="header-subtitle">{{ isEdit ? 'Update catalog details, pricing & stock thresholds' : 'Create a new catalog item for POS & purchases' }}</p>
-          </div>
-        </div>
-        <button mat-icon-button class="btn-close" (click)="close()" aria-label="Close">
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-
-      <mat-divider></mat-divider>
-
-      <!-- ─── Form ────────────────────────────────────────────── -->
-      <div class="modal-body">
-        <form [formGroup]="form" (ngSubmit)="save()">
-
-          <!-- ═══ SECTION 1: Basic Information ═══ -->
-          <div class="form-section">
-            <div class="section-header">
-              <mat-icon class="section-mat-icon">inventory_2</mat-icon>
-              <span class="section-title">Basic Information</span>
-              <span class="section-badge">Required fields</span>
-            </div>
-
-            <!-- Product Name -->
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width field-gap">
-              <mat-label>Product Name</mat-label>
-              <input matInput formControlName="productName" placeholder="e.g. HP 15 Intel Core i3 Laptop">
-              <mat-error *ngIf="form.get('productName')?.hasError('required')">Product name is required</mat-error>
-            </mat-form-field>
-
-            <!-- Category + Brand -->
-            <div class="form-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Category</mat-label>
-                <mat-select formControlName="categoryId">
-                  <mat-option *ngFor="let c of categories" [value]="c.categoryId">
-                    {{ c.categoryName }}
-                  </mat-option>
-                </mat-select>
-                <mat-error *ngIf="form.get('categoryId')?.hasError('required')">Category is required</mat-error>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Brand</mat-label>
-                <mat-select formControlName="brandId">
-                  <mat-option *ngFor="let b of brands" [value]="b.brandId">
-                    {{ b.brandName }}
-                  </mat-option>
-                </mat-select>
-                <mat-error *ngIf="form.get('brandId')?.hasError('required')">Brand is required</mat-error>
-              </mat-form-field>
-            </div>
-
-            <!-- UOM + Supplier -->
-            <div class="form-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Unit (UOM)</mat-label>
-                <mat-select formControlName="uomId">
-                  <mat-option *ngFor="let u of uoms" [value]="u.uomId">
-                    {{ u.uomName }}
-                  </mat-option>
-                </mat-select>
-                <mat-error *ngIf="form.get('uomId')?.hasError('required')">Unit is required</mat-error>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Supplier</mat-label>
-                <mat-select formControlName="supplierId">
-                  <mat-option *ngFor="let s of suppliers" [value]="s.supplierId">
-                    {{ s.supplierName }}
-                  </mat-option>
-                </mat-select>
-                <mat-error *ngIf="form.get('supplierId')?.hasError('required')">Supplier is required</mat-error>
-              </mat-form-field>
-            </div>
-
-            <!-- Barcode + SKU -->
-            <div class="form-row hinted-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Barcode</mat-label>
-                <input matInput formControlName="barcode" placeholder="Auto-generated if empty">
-                <mat-icon matSuffix>qr_code</mat-icon>
-                <mat-hint>Leave blank to auto-generate</mat-hint>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>SKU (Internal Code)</mat-label>
-                <input matInput formControlName="sku" placeholder="e.g. PH-001">
-                <mat-hint>Optional internal reference</mat-hint>
-              </mat-form-field>
-            </div>
-
-            <!-- Image URL -->
-            <div class="image-url-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
-                <mat-label>Product Image URL</mat-label>
-                <mat-icon matPrefix>link</mat-icon>
-                <input matInput formControlName="imageUrl" placeholder="https://example.com/product-image.jpg">
-                <mat-icon matSuffix>image</mat-icon>
-                <mat-hint>Optional direct image link for catalog thumbnails</mat-hint>
-              </mat-form-field>
-
-              <div *ngIf="form.get('imageUrl')?.value" class="image-thumb-box">
-                <img [src]="form.get('imageUrl')?.value" alt="Product preview">
-              </div>
-            </div>
-          </div>
-
-          <mat-divider class="section-divider"></mat-divider>
-
-          <!-- ═══ SECTION 2: Pricing & Profit ═══ -->
-          <div class="form-section">
-            <div class="section-header">
-              <mat-icon class="section-mat-icon emerald">sell</mat-icon>
-              <span class="section-title">Pricing &amp; Profit</span>
-              <span class="section-badge profit-badge" *ngIf="profit > 0">
-                Profit: ৳{{ profit }} ({{ profitPercent }}%)
+          <div class="pf-header-text">
+            <div class="pf-title-row">
+              <h2>{{ isEdit ? 'Edit Product' : 'Add New Product' }}</h2>
+              <span class="pf-mode-pill" [class.edit]="isEdit">
+                {{ isEdit ? 'Editing' : 'New Item' }}
               </span>
             </div>
+            <p class="pf-subtitle">
+              {{ isEdit ? 'Update catalog details, pricing strategy & stock thresholds' : 'Configure a new catalog item for POS billing and purchases' }}
+            </p>
+          </div>
+        </div>
+        <button type="button" class="pf-close-btn" (click)="close()" aria-label="Close">
+          <mat-icon>close</mat-icon>
+        </button>
+      </header>
 
-            <!-- Pricing Guide -->
-            <div class="pricing-guide">
-              <span class="guide-pill cost">Cost Price</span>
-              <mat-icon class="guide-arrow">chevron_right</mat-icon>
-              <span class="guide-pill wholesale">Wholesale</span>
-              <mat-icon class="guide-arrow">chevron_right</mat-icon>
-              <span class="guide-pill sell">Retail Price</span>
-              <mat-icon class="guide-arrow">chevron_right</mat-icon>
-              <span class="guide-pill mrp">MRP</span>
-            </div>
+      <!-- ─── Two-Column Workspace ────────────────────────────── -->
+      <div class="pf-body">
+        <form [formGroup]="form" (ngSubmit)="save()" class="pf-grid">
 
-            <!-- Cost + Wholesale -->
-            <div class="form-row hinted-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Cost Price (Purchase)</mat-label>
-                <span matTextPrefix>৳&nbsp;</span>
-                <input matInput type="number" formControlName="costPrice" min="0" step="0.01">
-                <mat-error *ngIf="form.get('costPrice')?.hasError('required')">Cost price is required</mat-error>
-                <mat-hint>Purchase price from supplier</mat-hint>
-              </mat-form-field>
+          <!-- ═══ LEFT COLUMN: Structured Form Cards ═══ -->
+          <div class="pf-main-col">
 
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Wholesale Price (Bulk)</mat-label>
-                <span matTextPrefix>৳&nbsp;</span>
-                <input matInput type="number" formControlName="wholesalePrice" min="0" step="0.01">
-                <mat-hint>Optional bulk buyer price</mat-hint>
-              </mat-form-field>
-            </div>
-
-            <!-- Selling + MRP -->
-            <div class="form-row hinted-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="highlight-field">
-                <mat-label>Selling Price (Retail)</mat-label>
-                <span matTextPrefix>৳&nbsp;</span>
-                <input matInput type="number" formControlName="sellingPrice" min="0.01" step="0.01">
-                <mat-error *ngIf="form.get('sellingPrice')?.hasError('required')">Selling price is required</mat-error>
-                <mat-hint>POS customer retail price</mat-hint>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>MRP (Max Retail Price)</mat-label>
-                <span matTextPrefix>৳&nbsp;</span>
-                <input matInput type="number" formControlName="mrp" min="0" step="0.01">
-                <mat-hint>Printed maximum retail price</mat-hint>
-              </mat-form-field>
-            </div>
-
-            <!-- Live Profit Indicator -->
-            <div class="profit-card" *ngIf="form.get('sellingPrice')?.value > 0 && form.get('costPrice')?.value > 0">
-              <div class="profit-left">
-                <span class="profit-label">Estimated Profit per Unit</span>
-                <span class="profit-amount">৳{{ profit }}</span>
+            <!-- Card 1: Basic Information -->
+            <section class="pf-card">
+              <div class="pf-card-head">
+                <div class="pf-card-title-wrap">
+                  <span class="pf-section-icon blue">
+                    <mat-icon>category</mat-icon>
+                  </span>
+                  <div>
+                    <h3>Product Details</h3>
+                    <p>Core identity and catalog classification</p>
+                  </div>
+                </div>
+                <span class="pf-req-tag">Required</span>
               </div>
-              <div class="profit-right">
-                <span class="profit-label">Margin</span>
-                <span class="profit-percent">{{ profitPercent }}%</span>
+
+              <div class="pf-card-body">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-full">
+                  <mat-label>Product Name</mat-label>
+                  <mat-icon matPrefix class="pf-input-prefix">shopping_bag</mat-icon>
+                  <input matInput formControlName="productName" placeholder="e.g. HP 15 Intel Core i3 Laptop">
+                  <mat-error *ngIf="form.get('productName')?.hasError('required')">Product name is required</mat-error>
+                </mat-form-field>
+
+                <div class="pf-row-2">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Category</mat-label>
+                    <mat-select formControlName="categoryId">
+                      <mat-option *ngFor="let c of categories" [value]="c.categoryId">
+                        {{ c.categoryName }}
+                      </mat-option>
+                    </mat-select>
+                    <mat-error *ngIf="form.get('categoryId')?.hasError('required')">Category is required</mat-error>
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Brand</mat-label>
+                    <mat-select formControlName="brandId">
+                      <mat-option *ngFor="let b of brands" [value]="b.brandId">
+                        {{ b.brandName }}
+                      </mat-option>
+                    </mat-select>
+                    <mat-error *ngIf="form.get('brandId')?.hasError('required')">Brand is required</mat-error>
+                  </mat-form-field>
+                </div>
+
+                <div class="pf-row-2">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Unit (UOM)</mat-label>
+                    <mat-select formControlName="uomId">
+                      <mat-option *ngFor="let u of uoms" [value]="u.uomId">
+                        {{ u.uomName }}
+                      </mat-option>
+                    </mat-select>
+                    <mat-error *ngIf="form.get('uomId')?.hasError('required')">Unit is required</mat-error>
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Supplier</mat-label>
+                    <mat-select formControlName="supplierId">
+                      <mat-option *ngFor="let s of suppliers" [value]="s.supplierId">
+                        {{ s.supplierName }}
+                      </mat-option>
+                    </mat-select>
+                    <mat-error *ngIf="form.get('supplierId')?.hasError('required')">Supplier is required</mat-error>
+                  </mat-form-field>
+                </div>
               </div>
-            </div>
+            </section>
+
+            <!-- Card 2: Pricing & Profit -->
+            <section class="pf-card">
+              <div class="pf-card-head">
+                <div class="pf-card-title-wrap">
+                  <span class="pf-section-icon emerald">
+                    <mat-icon>payments</mat-icon>
+                  </span>
+                  <div>
+                    <h3>Pricing &amp; Margin</h3>
+                    <p>Configure purchase cost, wholesale, retail &amp; MRP</p>
+                  </div>
+                </div>
+                <span class="pf-live-pill" *ngIf="form.get('sellingPrice')?.value > 0 && form.get('costPrice')?.value > 0"
+                      [class.warn]="marginStatus === 'low'"
+                      [class.danger]="marginStatus === 'loss'">
+                  {{ marginStatus === 'loss' ? 'Below Cost' : (profitPercent + '% margin') }}
+                </span>
+              </div>
+
+              <div class="pf-card-body">
+                <!-- Price Flow Strip -->
+                <div class="pf-price-flow">
+                  <span class="pf-flow-pill cost">
+                    <span class="dot"></span> Cost
+                    <strong>৳{{ (form.get('costPrice')?.value || 0) | number:'1.0-2' }}</strong>
+                  </span>
+                  <mat-icon class="pf-flow-arrow">chevron_right</mat-icon>
+                  <span class="pf-flow-pill wholesale">
+                    <span class="dot"></span> Wholesale
+                    <strong>{{ form.get('wholesalePrice')?.value ? ('৳' + (form.get('wholesalePrice')?.value | number:'1.0-2')) : '—' }}</strong>
+                  </span>
+                  <mat-icon class="pf-flow-arrow">chevron_right</mat-icon>
+                  <span class="pf-flow-pill retail">
+                    <span class="dot"></span> Retail
+                    <strong>৳{{ (form.get('sellingPrice')?.value || 0) | number:'1.0-2' }}</strong>
+                  </span>
+                  <mat-icon class="pf-flow-arrow">chevron_right</mat-icon>
+                  <span class="pf-flow-pill mrp">
+                    <span class="dot"></span> MRP
+                    <strong>{{ form.get('mrp')?.value ? ('৳' + (form.get('mrp')?.value | number:'1.0-2')) : '—' }}</strong>
+                  </span>
+                </div>
+
+                <div class="pf-row-2">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Cost Price (Purchase)</mat-label>
+                    <span matTextPrefix class="pf-currency">৳&nbsp;</span>
+                    <input matInput type="number" formControlName="costPrice" min="0" step="0.01" placeholder="0.00">
+                    <mat-hint>Supplier purchase cost</mat-hint>
+                    <mat-error *ngIf="form.get('costPrice')?.hasError('required')">Cost price is required</mat-error>
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Wholesale Price (Bulk)</mat-label>
+                    <span matTextPrefix class="pf-currency">৳&nbsp;</span>
+                    <input matInput type="number" formControlName="wholesalePrice" min="0" step="0.01" placeholder="Optional">
+                    <mat-hint>Optional bulk buyer rate</mat-hint>
+                  </mat-form-field>
+                </div>
+
+                <div class="pf-row-2">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-highlight-retail">
+                    <mat-label>Selling Price (Retail)</mat-label>
+                    <span matTextPrefix class="pf-currency accent">৳&nbsp;</span>
+                    <input matInput type="number" formControlName="sellingPrice" min="0.01" step="0.01" placeholder="0.00">
+                    <mat-hint>POS customer price</mat-hint>
+                    <mat-error *ngIf="form.get('sellingPrice')?.hasError('required')">Selling price is required</mat-error>
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>MRP (Max Retail Price)</mat-label>
+                    <span matTextPrefix class="pf-currency">৳&nbsp;</span>
+                    <input matInput type="number" formControlName="mrp" min="0" step="0.01" placeholder="Optional">
+                    <mat-hint>Printed maximum price</mat-hint>
+                  </mat-form-field>
+                </div>
+
+                <!-- Inline Validation Hint -->
+                <div class="pf-inline-alert" *ngIf="priceIssue">
+                  <mat-icon>warning_amber</mat-icon>
+                  <span>{{ priceIssue }}</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Card 3: Identifiers & Inventory -->
+            <section class="pf-card">
+              <div class="pf-card-head">
+                <div class="pf-card-title-wrap">
+                  <span class="pf-section-icon indigo">
+                    <mat-icon>warehouse</mat-icon>
+                  </span>
+                  <div>
+                    <h3>Identifiers &amp; Inventory</h3>
+                    <p>Codes, stock quantities and tracking options</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pf-card-body">
+                <div class="pf-row-2">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Barcode</mat-label>
+                    <input matInput formControlName="barcode" placeholder="Auto-generated if empty">
+                    <mat-icon matSuffix class="pf-input-suffix">qr_code_2</mat-icon>
+                    <mat-hint>Leave blank to auto-generate</mat-hint>
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>SKU (Internal Code)</mat-label>
+                    <input matInput formControlName="sku" placeholder="e.g. SM-EL-001">
+                    <mat-icon matSuffix class="pf-input-suffix">tag</mat-icon>
+                    <mat-hint>Optional internal reference</mat-hint>
+                  </mat-form-field>
+                </div>
+
+                <div class="pf-row-2">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{ isEdit ? 'Current Stock Quantity' : 'Opening Stock Quantity' }}</mat-label>
+                    <input matInput type="number" formControlName="currentStockQty" min="0" placeholder="0">
+                    <mat-hint>Units currently in stock</mat-hint>
+                    <mat-error *ngIf="form.get('currentStockQty')?.hasError('min')">Cannot be negative</mat-error>
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Reorder Level (Alert)</mat-label>
+                    <input matInput type="number" formControlName="reorderLevel" min="0" placeholder="0">
+                    <mat-hint>Low-stock warning threshold</mat-hint>
+                  </mat-form-field>
+                </div>
+
+                <!-- Interactive Option Tiles -->
+                <div class="pf-toggle-grid" [class.two-cols]="isEdit">
+                  <label class="pf-toggle-tile" [class.active]="form.get('hasExpiry')?.value">
+                    <mat-checkbox formControlName="hasExpiry" color="primary"></mat-checkbox>
+                    <div class="pf-toggle-text">
+                      <strong>Track Expiry Date</strong>
+                      <span>Enable batch expiry alerts</span>
+                    </div>
+                  </label>
+
+                  <label class="pf-toggle-tile" *ngIf="isEdit" [class.active]="form.get('isActive')?.value">
+                    <mat-checkbox formControlName="isActive" color="primary"></mat-checkbox>
+                    <div class="pf-toggle-text">
+                      <strong>Active in POS</strong>
+                      <span>Visible for billing &amp; search</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </section>
+
           </div>
 
-          <mat-divider class="section-divider"></mat-divider>
+          <!-- ═══ RIGHT COLUMN: Live Preview & Profit Insights ═══ -->
+          <aside class="pf-side-col">
 
-          <!-- ═══ SECTION 3: Stock & Settings ═══ -->
-          <div class="form-section">
-            <div class="section-header">
-              <mat-icon class="section-mat-icon indigo">warehouse</mat-icon>
-              <span class="section-title">Stock &amp; Settings</span>
+            <!-- Live Product Preview Card -->
+            <div class="pf-preview-card">
+              <div class="pf-preview-label">
+                <mat-icon>visibility</mat-icon>
+                <span>Live Catalog Preview</span>
+              </div>
+
+              <div class="pf-media-box" [class.has-image]="hasValidImagePreview">
+                <img *ngIf="hasValidImagePreview"
+                     [src]="form.get('imageUrl')?.value"
+                     alt="Product preview"
+                     (error)="onImageError()">
+                <div class="pf-media-placeholder" *ngIf="!hasValidImagePreview">
+                  <mat-icon>image</mat-icon>
+                  <span>{{ imageLoadError ? 'Image failed to load' : 'No product image yet' }}</span>
+                  <small>Paste a direct URL below</small>
+                </div>
+
+                <span class="pf-stock-badge" [ngClass]="stockStatus.cls">
+                  <span class="dot"></span>{{ stockStatus.label }}
+                </span>
+              </div>
+
+              <div class="pf-preview-info">
+                <div class="pf-preview-meta">
+                  <span class="pf-chip">{{ selectedCategoryName || 'Category' }}</span>
+                  <span class="pf-chip subtle">{{ selectedBrandName || 'Brand' }}</span>
+                </div>
+
+                <h4 class="pf-preview-name" [class.placeholder]="!form.get('productName')?.value">
+                  {{ form.get('productName')?.value || 'Your product name' }}
+                </h4>
+
+                <div class="pf-preview-codes">
+                  <span><mat-icon>qr_code</mat-icon>{{ form.get('barcode')?.value || 'Auto barcode' }}</span>
+                  <span *ngIf="form.get('sku')?.value"><mat-icon>tag</mat-icon>{{ form.get('sku')?.value }}</span>
+                </div>
+
+                <div class="pf-preview-price-row">
+                  <div class="pf-price-stack">
+                    <span class="pf-preview-sell">৳{{ (form.get('sellingPrice')?.value || 0) | number:'1.2-2' }}</span>
+                    <span class="pf-preview-mrp" *ngIf="form.get('mrp')?.value > (form.get('sellingPrice')?.value || 0)">
+                      ৳{{ form.get('mrp')?.value | number:'1.2-2' }}
+                    </span>
+                  </div>
+                  <span class="pf-preview-uom">/ {{ selectedUomName || 'unit' }}</span>
+                </div>
+
+                <div class="pf-preview-supplier" *ngIf="selectedSupplierName">
+                  <mat-icon>local_shipping</mat-icon>
+                  <span>{{ selectedSupplierName }}</span>
+                </div>
+              </div>
+
+              <!-- Image URL Input docked neatly inside preview card -->
+              <div class="pf-image-input-wrap">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-full">
+                  <mat-label>Product Image URL</mat-label>
+                  <mat-icon matPrefix class="pf-input-prefix">link</mat-icon>
+                  <input matInput formControlName="imageUrl" placeholder="https://example.com/item.jpg">
+                  <button *ngIf="form.get('imageUrl')?.value"
+                          type="button"
+                          mat-icon-button
+                          matSuffix
+                          class="pf-clear-img"
+                          (click)="clearImage()"
+                          aria-label="Clear image URL">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                  <mat-hint>Optional direct image link</mat-hint>
+                </mat-form-field>
+              </div>
             </div>
 
-            <div class="form-row hinted-row">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Current Stock Quantity</mat-label>
-                <input matInput type="number" formControlName="currentStockQty" min="0">
-                <mat-hint>Opening / current inventory units</mat-hint>
-                <mat-error *ngIf="form.get('currentStockQty')?.hasError('min')">Cannot be negative</mat-error>
-              </mat-form-field>
+            <!-- Live Profit Analytics Card -->
+            <div class="pf-profit-card"
+                 [class.empty]="!(form.get('sellingPrice')?.value > 0 && form.get('costPrice')?.value > 0)"
+                 [class.warn]="marginStatus === 'low'"
+                 [class.danger]="marginStatus === 'loss'">
+              <div class="pf-profit-head">
+                <div class="pf-profit-title">
+                  <mat-icon>{{ marginStatus === 'loss' ? 'trending_down' : 'trending_up' }}</mat-icon>
+                  <span>Profit Breakdown</span>
+                </div>
+                <span class="pf-margin-badge" *ngIf="form.get('sellingPrice')?.value > 0 && form.get('costPrice')?.value > 0">
+                  {{ profitPercent }}%
+                </span>
+              </div>
 
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Reorder Level (Alert)</mat-label>
-                <input matInput type="number" formControlName="reorderLevel" min="0">
-                <mat-hint>Low-stock warning threshold</mat-hint>
-              </mat-form-field>
+              <div class="pf-profit-metrics" *ngIf="form.get('sellingPrice')?.value > 0 && form.get('costPrice')?.value > 0; else noProfit">
+                <div class="pf-metric">
+                  <span>Profit / Unit</span>
+                  <strong>৳{{ profit | number:'1.2-2' }}</strong>
+                </div>
+                <div class="pf-metric right">
+                  <span>Margin Health</span>
+                  <strong>{{ marginStatusLabel }}</strong>
+                </div>
+              </div>
+
+              <div class="pf-margin-bar" *ngIf="form.get('sellingPrice')?.value > 0 && form.get('costPrice')?.value > 0">
+                <div class="pf-margin-fill" [style.width.%]="marginBarWidth"></div>
+              </div>
+
+              <div class="pf-wholesale-note" *ngIf="wholesaleProfit !== null">
+                <span>Bulk profit at wholesale:</span>
+                <strong>৳{{ wholesaleProfit | number:'1.2-2' }} / unit</strong>
+              </div>
+
+              <ng-template #noProfit>
+                <p class="pf-profit-empty">
+                  Enter both <strong>Cost Price</strong> and <strong>Selling Price</strong> to preview profit per unit and margin health.
+                </p>
+              </ng-template>
             </div>
 
-            <div class="checkbox-row">
-              <mat-checkbox formControlName="hasExpiry" color="primary">
-                Track Expiry Date
-              </mat-checkbox>
-              <mat-checkbox formControlName="isActive" color="primary" *ngIf="isEdit">
-                Active (visible in POS)
-              </mat-checkbox>
-            </div>
-          </div>
+          </aside>
 
         </form>
       </div>
 
-      <mat-divider></mat-divider>
+      <!-- ─── Sticky Premium Footer ───────────────────────────── -->
+      <footer class="pf-footer">
+        <div class="pf-footer-status" [class.ready]="form.valid && !priceIssue">
+          <mat-icon>{{ form.valid && !priceIssue ? 'check_circle' : 'info' }}</mat-icon>
+          <span *ngIf="form.valid && !priceIssue">Ready to {{ isEdit ? 'update' : 'create' }} product</span>
+          <span *ngIf="priceIssue && form.valid">{{ priceIssue }}</span>
+          <span *ngIf="form.invalid">{{ requiredFilledCount }}/{{ totalRequiredFields }} required fields completed</span>
+        </div>
 
-      <!-- ─── Footer ───────────────────────────────────────────── -->
-      <div class="modal-footer">
-        <button mat-stroked-button class="btn-cancel" (click)="close()" [disabled]="saving" type="button">
-          Cancel
-        </button>
-        <button mat-flat-button class="btn-save"
-                (click)="save()"
-                [disabled]="saving || form.invalid"
-                type="button">
-          <mat-spinner *ngIf="saving" diameter="18" class="btn-spinner"></mat-spinner>
-          <mat-icon *ngIf="!saving">save</mat-icon>
-          <span>{{ saving ? 'Saving...' : 'Save Product' }}</span>
-        </button>
-      </div>
+        <div class="pf-footer-actions">
+          <button mat-stroked-button class="pf-btn-cancel" (click)="close()" [disabled]="saving" type="button">
+            Cancel
+          </button>
+          <button mat-flat-button
+                  class="pf-btn-save"
+                  [class.edit]="isEdit"
+                  (click)="save()"
+                  [disabled]="saving || form.invalid"
+                  type="button">
+            <mat-spinner *ngIf="saving" diameter="18" class="pf-btn-spinner"></mat-spinner>
+            <mat-icon *ngIf="!saving">{{ isEdit ? 'check' : 'add' }}</mat-icon>
+            <span>{{ saving ? 'Saving...' : (isEdit ? 'Update Product' : 'Create Product') }}</span>
+          </button>
+        </div>
+      </footer>
 
     </div>
   `,
   styles: [`
-    .modal-container {
+    /* ─── Shell ───────────────────────────────────────────── */
+    .pf-shell {
       width: 100%;
-      max-width: 820px;
       display: flex;
       flex-direction: column;
       max-height: 92vh;
+      background: #f8fafc;
+      color: #0f172a;
+      overflow: hidden;
     }
-    .modal-header {
+
+    /* ─── Header ──────────────────────────────────────────── */
+    .pf-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 16px;
       padding: 18px 24px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
       flex-shrink: 0;
     }
-    .header-left {
+    .pf-header-left {
       display: flex;
       align-items: center;
       gap: 14px;
+      min-width: 0;
     }
-    .header-icon {
-      width: 44px;
-      height: 44px;
-      background: linear-gradient(135deg, #2563eb, #4f46e5);
-      border-radius: 12px;
+    .pf-header-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
     }
-    .header-icon.edit {
-      background: linear-gradient(135deg, #d97706, #f59e0b);
+    .pf-header-icon.edit {
+      background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+      box-shadow: 0 8px 20px rgba(217, 119, 6, 0.25);
     }
-    .header-icon mat-icon {
-      color: white;
+    .pf-header-icon mat-icon {
+      color: #ffffff;
       font-size: 24px;
       width: 24px;
       height: 24px;
     }
-    .header-left h2 {
+    .pf-header-text {
+      min-width: 0;
+    }
+    .pf-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pf-title-row h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: 19px;
       font-weight: 700;
+      letter-spacing: -0.02em;
       color: #0f172a;
     }
-    .header-subtitle {
-      margin: 2px 0 0;
+    .pf-mode-pill {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+    }
+    .pf-mode-pill.edit {
+      background: #fffbeb;
+      color: #b45309;
+      border-color: #fde68a;
+    }
+    .pf-subtitle {
+      margin: 3px 0 0;
       font-size: 12.5px;
       color: #64748b;
     }
-    .btn-close {
-      color: #64748b;
-    }
-    .modal-body {
-      padding: 20px 24px;
-      overflow-y: auto;
-      flex: 1;
-    }
-    .form-section {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .section-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .section-mat-icon {
-      font-size: 20px;
-      width: 20px;
-      height: 20px;
-      color: #2563eb;
-    }
-    .section-mat-icon.emerald { color: #059669; }
-    .section-mat-icon.indigo { color: #4f46e5; }
-    .section-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #0f172a;
-    }
-    .section-badge {
-      font-size: 11px;
-      font-weight: 600;
-      color: #475569;
-      background: #f1f5f9;
-      padding: 2px 10px;
-      border-radius: 999px;
-      margin-left: auto;
-    }
-    .profit-badge {
-      background: #ecfdf5;
-      color: #059669;
-    }
-    .section-divider {
-      margin: 18px 0;
-    }
-    .full-width {
-      width: 100%;
-    }
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-    .hinted-row {
-      margin-bottom: 4px;
-    }
-    .image-url-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
-    }
-    .image-url-row .full-width {
-      flex: 1;
-    }
-    .image-thumb-box {
-      width: 58px;
-      height: 58px;
+    .pf-close-btn {
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
       border: 1px solid #e2e8f0;
-      padding: 4px;
       background: #ffffff;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      flex-shrink: 0;
+    }
+    .pf-close-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    /* ─── Body & Two-Column Grid ──────────────────────────── */
+    .pf-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+    }
+    .pf-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    .pf-body::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    .pf-body::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .pf-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(265px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .pf-main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .pf-side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+    }
+
+    /* ─── Form Cards ──────────────────────────────────────── */
+    .pf-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
+    }
+    .pf-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .pf-card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .pf-section-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
     }
-    .image-thumb-box img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      border-radius: 6px;
+    .pf-section-icon mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
     }
-    .pricing-guide {
+    .pf-section-icon.blue { background: #eff6ff; color: #2563eb; }
+    .pf-section-icon.emerald { background: #ecfdf5; color: #059669; }
+    .pf-section-icon.indigo { background: #eef2ff; color: #4f46e5; }
+    .pf-card-title-wrap h3 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .pf-card-title-wrap p {
+      margin: 1px 0 0;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .pf-req-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .pf-live-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #047857;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pf-live-pill.warn {
+      color: #b45309;
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+    .pf-live-pill.danger {
+      color: #b91c1c;
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .pf-card-body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .pf-full {
+      width: 100%;
+    }
+    .pf-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 13px;
+    }
+    .pf-input-prefix,
+    .pf-input-suffix {
+      color: #94a3b8;
+      font-size: 19px;
+      width: 19px;
+      height: 19px;
+    }
+    .pf-currency {
+      font-weight: 600;
+      color: #64748b;
+    }
+    .pf-currency.accent {
+      color: #2563eb;
+    }
+
+    /* ─── Price Flow Strip ────────────────────────────────── */
+    .pf-price-flow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+    }
+    .pf-flow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: #475569;
+      font-weight: 500;
+    }
+    .pf-flow-pill strong {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .pf-flow-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .pf-flow-pill.cost .dot { background: #10b981; }
+    .pf-flow-pill.wholesale .dot { background: #f59e0b; }
+    .pf-flow-pill.retail .dot { background: #2563eb; }
+    .pf-flow-pill.mrp .dot { background: #ef4444; }
+    .pf-flow-arrow {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+      color: #cbd5e1;
+    }
+
+    .pf-inline-alert {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .pf-inline-alert mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    /* ─── Toggle Tiles ────────────────────────────────────── */
+    .pf-toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .pf-toggle-grid.two-cols {
+      grid-template-columns: 1fr 1fr;
+    }
+    .pf-toggle-tile {
       display: flex;
       align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
-      padding: 10px 14px;
-      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 12px;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.18s ease;
     }
-    .guide-pill {
-      font-size: 12px;
+    .pf-toggle-tile:hover {
+      border-color: #cbd5e1;
+      background: #f1f5f9;
+    }
+    .pf-toggle-tile.active {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+    .pf-toggle-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+    }
+    .pf-toggle-text strong {
+      font-size: 13px;
+      color: #0f172a;
       font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 999px;
     }
-    .guide-pill.cost { background: #ecfdf5; color: #059669; }
-    .guide-pill.wholesale { background: #fffbeb; color: #d97706; }
-    .guide-pill.sell { background: #eff6ff; color: #2563eb; }
-    .guide-pill.mrp { background: #fef2f2; color: #dc2626; }
-    .guide-arrow {
-      font-size: 16px;
-      width: 16px;
-      height: 16px;
+    .pf-toggle-text span {
+      font-size: 11.5px;
+      color: #64748b;
+    }
+
+    /* ─── Right Sidebar: Preview Card ─────────────────────── */
+    .pf-preview-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 15px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pf-preview-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+    }
+    .pf-preview-label mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+      color: #4f46e5;
+    }
+    .pf-media-box {
+      position: relative;
+      height: 165px;
+      border-radius: 12px;
+      border: 1.5px dashed #cbd5e1;
+      background: linear-gradient(145deg, #f8fafc 0%, #eef2ff 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 10px;
+    }
+    .pf-media-box.has-image {
+      border-style: solid;
+      border-color: #e2e8f0;
+      background: #ffffff;
+    }
+    .pf-media-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+    .pf-media-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
       color: #94a3b8;
     }
-    .profit-card {
+    .pf-media-placeholder mat-icon {
+      font-size: 34px;
+      width: 34px;
+      height: 34px;
+      opacity: 0.7;
+    }
+    .pf-media-placeholder span {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .pf-media-placeholder small {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .pf-stock-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
+    .pf-stock-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+    .pf-stock-badge.in { background: rgba(236, 253, 245, 0.92); color: #047857; border: 1px solid #a7f3d0; }
+    .pf-stock-badge.in .dot { background: #10b981; }
+    .pf-stock-badge.low { background: rgba(255, 251, 235, 0.92); color: #b45309; border: 1px solid #fde68a; }
+    .pf-stock-badge.low .dot { background: #f59e0b; }
+    .pf-stock-badge.out { background: rgba(254, 242, 242, 0.92); color: #b91c1c; border: 1px solid #fecaca; }
+    .pf-stock-badge.out .dot { background: #ef4444; }
+
+    .pf-preview-info {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pf-preview-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pf-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #eff6ff;
+      color: #2563eb;
+    }
+    .pf-chip.subtle {
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .pf-preview-name {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+    .pf-preview-name.placeholder {
+      color: #94a3b8;
+      font-weight: 500;
+    }
+    .pf-preview-codes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11.5px;
+      color: #64748b;
+    }
+    .pf-preview-codes span {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .pf-preview-codes mat-icon {
+      font-size: 14px;
+      width: 14px;
+      height: 14px;
+    }
+    .pf-preview-price-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-top: 8px;
+      border-top: 1px dashed #e2e8f0;
+    }
+    .pf-price-stack {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .pf-preview-sell {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+    .pf-preview-mrp {
+      font-size: 12.5px;
+      color: #94a3b8;
+      text-decoration: line-through;
+    }
+    .pf-preview-uom {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+    }
+    .pf-preview-supplier {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: #475569;
+    }
+    .pf-preview-supplier mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+      color: #64748b;
+    }
+    .pf-image-input-wrap {
+      padding-top: 10px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .pf-clear-img {
+      width: 28px !important;
+      height: 28px !important;
+      padding: 2px !important;
+    }
+
+    /* ─── Right Sidebar: Profit Analytics Card ────────────── */
+    .pf-profit-card {
+      background: linear-gradient(145deg, #ecfdf5 0%, #f0fdf4 100%);
+      border: 1px solid #a7f3d0;
+      border-radius: 16px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pf-profit-card.empty {
+      background: #ffffff;
+      border-color: #e2e8f0;
+    }
+    .pf-profit-card.warn {
+      background: linear-gradient(145deg, #fffbeb 0%, #fefce8 100%);
+      border-color: #fde68a;
+    }
+    .pf-profit-card.danger {
+      background: linear-gradient(145deg, #fef2f2 0%, #fff1f2 100%);
+      border-color: #fecaca;
+    }
+    .pf-profit-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pf-profit-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #065f46;
+    }
+    .pf-profit-card.empty .pf-profit-title { color: #334155; }
+    .pf-profit-card.warn .pf-profit-title { color: #92400e; }
+    .pf-profit-card.danger .pf-profit-title { color: #991b1b; }
+    .pf-profit-title mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+    .pf-margin-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(5, 150, 105, 0.14);
+      color: #047857;
+    }
+    .pf-profit-card.warn .pf-margin-badge {
+      background: rgba(217, 119, 6, 0.14);
+      color: #b45309;
+    }
+    .pf-profit-card.danger .pf-margin-badge {
+      background: rgba(220, 38, 38, 0.14);
+      color: #b91c1c;
+    }
+    .pf-profit-metrics {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      padding: 12px 16px;
-      background: #ecfdf5;
-      border-radius: 10px;
-      border: 1px solid #a7f3d0;
+      align-items: flex-end;
     }
-    .profit-left,
-    .profit-right {
+    .pf-metric {
       display: flex;
       flex-direction: column;
     }
-    .profit-right {
+    .pf-metric.right {
       text-align: right;
     }
-    .profit-label {
-      font-size: 12px;
+    .pf-metric span {
+      font-size: 11.5px;
       color: #065f46;
-      font-weight: 600;
+      opacity: 0.85;
     }
-    .profit-amount,
-    .profit-percent {
-      font-size: 20px;
-      font-weight: 700;
-      color: #059669;
+    .pf-profit-card.warn .pf-metric span { color: #92400e; }
+    .pf-profit-card.danger .pf-metric span { color: #991b1b; }
+    .pf-metric strong {
+      font-size: 19px;
+      font-weight: 800;
+      color: #047857;
+      letter-spacing: -0.02em;
     }
-    .checkbox-row {
+    .pf-profit-card.warn .pf-metric strong { color: #b45309; }
+    .pf-profit-card.danger .pf-metric strong { color: #b91c1c; }
+    .pf-margin-bar {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+    .pf-margin-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #10b981;
+      transition: width 0.25s ease;
+    }
+    .pf-profit-card.warn .pf-margin-fill { background: #f59e0b; }
+    .pf-profit-card.danger .pf-margin-fill { background: #ef4444; }
+    .pf-wholesale-note {
       display: flex;
-      gap: 24px;
-      flex-wrap: wrap;
-      padding-top: 4px;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #065f46;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(6, 95, 70, 0.2);
     }
-    .modal-footer {
+    .pf-profit-empty {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #64748b;
+    }
+
+    /* ─── Footer ──────────────────────────────────────────── */
+    .pf-footer {
       display: flex;
-      justify-content: flex-end;
-      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
       padding: 14px 24px;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
       flex-shrink: 0;
     }
-    .btn-cancel {
+    .pf-footer-status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #64748b;
+    }
+    .pf-footer-status mat-icon {
+      font-size: 17px;
+      width: 17px;
+      height: 17px;
+      color: #94a3b8;
+    }
+    .pf-footer-status.ready {
+      color: #059669;
+    }
+    .pf-footer-status.ready mat-icon {
+      color: #10b981;
+    }
+    .pf-footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pf-btn-cancel {
       border-color: #cbd5e1 !important;
       color: #475569 !important;
-      border-radius: 8px !important;
-    }
-    .btn-save {
-      background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
-      color: #ffffff !important;
-      border-radius: 8px !important;
-      padding: 0 22px !important;
+      border-radius: 10px !important;
       height: 40px;
+      padding: 0 18px !important;
       font-weight: 600 !important;
+    }
+    .pf-btn-save {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+      color: #ffffff !important;
+      border-radius: 10px !important;
+      height: 40px;
+      padding: 0 22px !important;
+      font-weight: 600 !important;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
-    .btn-save:disabled {
-      opacity: 0.6;
+    .pf-btn-save.edit {
+      background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
+      box-shadow: 0 6px 16px rgba(217, 119, 6, 0.28);
     }
-    @media (max-width: 640px) {
-      .form-row {
+    .pf-btn-save:disabled {
+      opacity: 0.55;
+      box-shadow: none;
+    }
+    .pf-btn-spinner {
+      margin-right: 4px;
+    }
+
+    /* ─── Responsive ──────────────────────────────────────── */
+    @media (max-width: 880px) {
+      .pf-grid {
         grid-template-columns: 1fr;
       }
-      .image-url-row {
-        flex-direction: column;
+      .pf-side-col {
+        position: static;
       }
-      .modal-header,
-      .modal-body,
-      .modal-footer {
-        padding-left: 16px;
-        padding-right: 16px;
+    }
+    @media (max-width: 600px) {
+      .pf-header,
+      .pf-body,
+      .pf-footer {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+      .pf-row-2,
+      .pf-toggle-grid.two-cols {
+        grid-template-columns: 1fr;
+      }
+      .pf-footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .pf-footer-actions {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr;
       }
     }
 
-    :host-context(.dark-mode) .modal-container {
-      background: #1e293b;
+    /* ─── Dark Mode ───────────────────────────────────────── */
+    :host-context(.dark-mode) .pf-shell {
+      background: #0f172a;
       color: #f1f5f9;
     }
-    :host-context(.dark-mode) .modal-header h2,
-    :host-context(.dark-mode) .section-title {
+    :host-context(.dark-mode) .pf-header,
+    :host-context(.dark-mode) .pf-footer,
+    :host-context(.dark-mode) .pf-card,
+    :host-context(.dark-mode) .pf-preview-card,
+    :host-context(.dark-mode) .pf-profit-card.empty {
+      background: #1e293b;
+      border-color: #334155;
+    }
+    :host-context(.dark-mode) .pf-card-head,
+    :host-context(.dark-mode) .pf-image-input-wrap {
+      border-color: #334155;
+    }
+    :host-context(.dark-mode) .pf-title-row h2,
+    :host-context(.dark-mode) .pf-card-title-wrap h3,
+    :host-context(.dark-mode) .pf-preview-name,
+    :host-context(.dark-mode) .pf-preview-sell,
+    :host-context(.dark-mode) .pf-flow-pill strong,
+    :host-context(.dark-mode) .pf-toggle-text strong {
       color: #f8fafc;
     }
-    :host-context(.dark-mode) .header-subtitle {
+    :host-context(.dark-mode) .pf-subtitle,
+    :host-context(.dark-mode) .pf-card-title-wrap p,
+    :host-context(.dark-mode) .pf-preview-codes,
+    :host-context(.dark-mode) .pf-preview-uom,
+    :host-context(.dark-mode) .pf-toggle-text span,
+    :host-context(.dark-mode) .pf-footer-status {
       color: #94a3b8;
     }
-    :host-context(.dark-mode) .section-badge,
-    :host-context(.dark-mode) .pricing-guide,
-    :host-context(.dark-mode) .image-thumb-box {
+    :host-context(.dark-mode) .pf-price-flow,
+    :host-context(.dark-mode) .pf-toggle-tile,
+    :host-context(.dark-mode) .pf-req-tag,
+    :host-context(.dark-mode) .pf-chip.subtle,
+    :host-context(.dark-mode) .pf-close-btn {
       background: #0f172a;
       border-color: #334155;
       color: #cbd5e1;
     }
-    :host-context(.dark-mode) .profit-card {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(16, 185, 129, 0.35);
+    :host-context(.dark-mode) .pf-toggle-tile.active {
+      background: rgba(37, 99, 235, 0.16);
+      border-color: rgba(96, 165, 250, 0.5);
     }
-    :host-context(.dark-mode) .profit-label,
-    :host-context(.dark-mode) .profit-amount,
-    :host-context(.dark-mode) .profit-percent {
-      color: #34d399;
+    :host-context(.dark-mode) .pf-media-box {
+      background: #0f172a;
+      border-color: #334155;
     }
-    :host-context(.dark-mode) .btn-cancel {
+    :host-context(.dark-mode) .pf-profit-card {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+    :host-context(.dark-mode) .pf-profit-card.warn {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+    :host-context(.dark-mode) .pf-profit-card.danger {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    :host-context(.dark-mode) .pf-profit-title,
+    :host-context(.dark-mode) .pf-metric span,
+    :host-context(.dark-mode) .pf-metric strong,
+    :host-context(.dark-mode) .pf-wholesale-note {
+      color: #6ee7b7;
+    }
+    :host-context(.dark-mode) .pf-btn-cancel {
       border-color: #475569 !important;
       color: #cbd5e1 !important;
     }
@@ -543,11 +1275,14 @@ export class ProductFormComponent implements OnInit {
   form: FormGroup;
   saving = false;
   isEdit = false;
+  imageLoadError = false;
 
   categories: any[] = [];
   brands: any[] = [];
   uoms: any[] = [];
   suppliers: any[] = [];
+
+  readonly totalRequiredFields = 7;
 
   constructor(
     private fb: FormBuilder,
@@ -569,14 +1304,18 @@ export class ProductFormComponent implements OnInit {
       barcode: [p?.barcode || ''],
       sku: [p?.sku || ''],
       imageUrl: [p?.imageUrl || ''],
-      costPrice: [p?.costPrice || 0, [Validators.required, Validators.min(0)]],
-      sellingPrice: [p?.sellingPrice || 0, [Validators.required, Validators.min(0.01)]],
+      costPrice: [p?.costPrice ?? 0, [Validators.required, Validators.min(0)]],
+      sellingPrice: [p?.sellingPrice ?? 0, [Validators.required, Validators.min(0.01)]],
       wholesalePrice: [p?.wholesalePrice || null],
       mrp: [p?.mrp || null],
       currentStockQty: [p?.currentStockQty ?? 0, [Validators.required, Validators.min(0)]],
       reorderLevel: [p?.reorderLevel || 0, [Validators.min(0)]],
       hasExpiry: [p?.hasExpiry || false],
       isActive: [p?.isActive ?? true]
+    });
+
+    this.form.get('imageUrl')?.valueChanges.subscribe(() => {
+      this.imageLoadError = false;
     });
   }
 
@@ -595,17 +1334,99 @@ export class ProductFormComponent implements OnInit {
     });
   }
 
+  get hasValidImagePreview(): boolean {
+    const url = (this.form.get('imageUrl')?.value || '').trim();
+    return url.length > 0 && !this.imageLoadError;
+  }
+
+  onImageError(): void {
+    this.imageLoadError = true;
+  }
+
+  clearImage(): void {
+    this.form.get('imageUrl')?.setValue('');
+    this.imageLoadError = false;
+  }
+
+  get selectedCategoryName(): string {
+    const id = this.form.get('categoryId')?.value;
+    return this.categories.find(c => c.categoryId === id)?.categoryName || '';
+  }
+
+  get selectedBrandName(): string {
+    const id = this.form.get('brandId')?.value;
+    return this.brands.find(b => b.brandId === id)?.brandName || '';
+  }
+
+  get selectedUomName(): string {
+    const id = this.form.get('uomId')?.value;
+    return this.uoms.find(u => u.uomId === id)?.uomName || '';
+  }
+
+  get selectedSupplierName(): string {
+    const id = this.form.get('supplierId')?.value;
+    return this.suppliers.find(s => s.supplierId === id)?.supplierName || '';
+  }
+
+  get stockStatus(): { label: string; cls: string } {
+    const qty = Number(this.form.get('currentStockQty')?.value) || 0;
+    const reorder = Number(this.form.get('reorderLevel')?.value) || 0;
+    if (qty <= 0) return { label: 'Out of Stock', cls: 'out' };
+    if (reorder > 0 && qty <= reorder) return { label: 'Low Stock', cls: 'low' };
+    return { label: `${qty} In Stock`, cls: 'in' };
+  }
+
   get profit(): number {
-    const cost = this.form.get('costPrice')?.value || 0;
-    const sell = this.form.get('sellingPrice')?.value || 0;
-    return Math.max(0, sell - cost);
+    const cost = Number(this.form.get('costPrice')?.value) || 0;
+    const sell = Number(this.form.get('sellingPrice')?.value) || 0;
+    return sell - cost;
   }
 
   get profitPercent(): number {
-    const cost = this.form.get('costPrice')?.value || 0;
-    const sell = this.form.get('sellingPrice')?.value || 0;
+    const cost = Number(this.form.get('costPrice')?.value) || 0;
+    const sell = Number(this.form.get('sellingPrice')?.value) || 0;
     if (cost === 0) return 0;
     return Math.round(((sell - cost) / cost) * 100);
+  }
+
+  get wholesaleProfit(): number | null {
+    const cost = Number(this.form.get('costPrice')?.value) || 0;
+    const wholesale = Number(this.form.get('wholesalePrice')?.value);
+    if (!wholesale || cost <= 0) return null;
+    return wholesale - cost;
+  }
+
+  get marginStatus(): 'healthy' | 'low' | 'loss' {
+    const cost = Number(this.form.get('costPrice')?.value) || 0;
+    const sell = Number(this.form.get('sellingPrice')?.value) || 0;
+    if (sell > 0 && cost > 0 && sell < cost) return 'loss';
+    if (this.profitPercent < 10) return 'low';
+    return 'healthy';
+  }
+
+  get marginStatusLabel(): string {
+    if (this.marginStatus === 'loss') return 'Loss';
+    if (this.marginStatus === 'low') return 'Slim';
+    return this.profitPercent >= 30 ? 'Strong' : 'Healthy';
+  }
+
+  get marginBarWidth(): number {
+    if (this.profitPercent <= 0) return 8;
+    return Math.min(100, Math.max(12, this.profitPercent));
+  }
+
+  get priceIssue(): string {
+    const cost = Number(this.form.get('costPrice')?.value) || 0;
+    const sell = Number(this.form.get('sellingPrice')?.value) || 0;
+    const mrp = Number(this.form.get('mrp')?.value) || 0;
+    if (sell > 0 && sell < cost) return 'Selling price cannot be less than cost price.';
+    if (mrp > 0 && sell > mrp) return 'Selling price cannot exceed MRP.';
+    return '';
+  }
+
+  get requiredFilledCount(): number {
+    const fields = ['productName', 'categoryId', 'brandId', 'uomId', 'supplierId', 'costPrice', 'sellingPrice'];
+    return fields.filter(f => this.form.get(f)?.valid).length;
   }
 
   save(): void {
@@ -666,7 +1487,7 @@ export class ProductFormComponent implements OnInit {
       error: (err) => {
         this.saving = false;
         console.error('❌ Error Response:', err);
-        
+
         if (err.error?.message) {
           this.toast.error(err.error.message);
         } else if (err.error?.errors) {
