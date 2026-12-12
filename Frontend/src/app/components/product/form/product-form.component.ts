@@ -289,21 +289,45 @@ import { ToastService } from '../../../core/services/toast.service';
                 <span>Live Catalog Preview</span>
               </div>
 
-              <div class="pf-media-box" [class.has-image]="hasValidImagePreview">
+              <div class="pf-media-box"
+                   [class.has-image]="hasValidImagePreview"
+                   [class.drag-over]="isDragging"
+                   (click)="triggerFilePicker(fileInput)"
+                   (dragover)="onDragOver($event)"
+                   (dragleave)="onDragLeave($event)"
+                   (drop)="onFileDrop($event)">
                 <img *ngIf="hasValidImagePreview"
                      [src]="form.get('imageUrl')?.value"
                      alt="Product preview"
                      (error)="onImageError()">
                 <div class="pf-media-placeholder" *ngIf="!hasValidImagePreview">
-                  <mat-icon>image</mat-icon>
-                  <span>{{ imageLoadError ? 'Image failed to load' : 'No product image yet' }}</span>
-                  <small>Paste a direct URL below</small>
+                  <div class="pf-upload-circle">
+                    <mat-icon>{{ isDragging ? 'file_download' : 'cloud_upload' }}</mat-icon>
+                  </div>
+                  <span>{{ imageLoadError ? 'Image failed to load' : (isDragging ? 'Drop image here' : 'Click or drag image here') }}</span>
+                  <small>PNG, JPG, WebP from your PC (auto-optimized)</small>
                 </div>
 
                 <span class="pf-stock-badge" [ngClass]="stockStatus.cls">
                   <span class="dot"></span>{{ stockStatus.label }}
                 </span>
+
+                <div class="pf-media-overlay" *ngIf="hasValidImagePreview">
+                  <button type="button" class="pf-media-action" (click)="$event.stopPropagation(); triggerFilePicker(fileInput)">
+                    <mat-icon>photo_camera</mat-icon>
+                    <span>Change</span>
+                  </button>
+                  <button type="button" class="pf-media-action danger" (click)="$event.stopPropagation(); clearImage()">
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+                </div>
               </div>
+
+              <input #fileInput
+                     type="file"
+                     accept="image/*"
+                     hidden
+                     (change)="onFileSelected($event)">
 
               <div class="pf-preview-info">
                 <div class="pf-preview-meta">
@@ -336,23 +360,64 @@ import { ToastService } from '../../../core/services/toast.service';
                 </div>
               </div>
 
-              <!-- Image URL Input docked neatly inside preview card -->
+              <!-- Image Source Controls (Local PC Upload + Optional URL) -->
               <div class="pf-image-input-wrap">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-full">
-                  <mat-label>Product Image URL</mat-label>
-                  <mat-icon matPrefix class="pf-input-prefix">link</mat-icon>
-                  <input matInput formControlName="imageUrl" placeholder="https://example.com/item.jpg">
-                  <button *ngIf="form.get('imageUrl')?.value"
-                          type="button"
-                          mat-icon-button
-                          matSuffix
-                          class="pf-clear-img"
-                          (click)="clearImage()"
-                          aria-label="Clear image URL">
-                    <mat-icon>close</mat-icon>
+                <div class="pf-img-mode-switch">
+                  <button type="button"
+                          class="pf-mode-btn"
+                          [class.active]="imageSourceMode === 'upload'"
+                          (click)="imageSourceMode = 'upload'">
+                    <mat-icon>computer</mat-icon>
+                    <span>From PC</span>
                   </button>
-                  <mat-hint>Optional direct image link</mat-hint>
-                </mat-form-field>
+                  <button type="button"
+                          class="pf-mode-btn"
+                          [class.active]="imageSourceMode === 'url'"
+                          (click)="imageSourceMode = 'url'">
+                    <mat-icon>link</mat-icon>
+                    <span>Image URL</span>
+                  </button>
+                </div>
+
+                <!-- Upload from PC Tab -->
+                <div *ngIf="imageSourceMode === 'upload'" class="pf-upload-panel">
+                  <button type="button"
+                          class="pf-upload-btn"
+                          [disabled]="processingImage"
+                          (click)="triggerFilePicker(fileInput)">
+                    <mat-spinner *ngIf="processingImage" diameter="16"></mat-spinner>
+                    <mat-icon *ngIf="!processingImage">upload_file</mat-icon>
+                    <span>{{ processingImage ? 'Optimizing image...' : (hasValidImagePreview ? 'Replace Image from PC' : 'Choose Image from PC') }}</span>
+                  </button>
+
+                  <div class="pf-file-meta" *ngIf="selectedImageName || isBase64Image">
+                    <div class="pf-file-chip">
+                      <mat-icon>check_circle</mat-icon>
+                      <span class="pf-file-name">{{ selectedImageName || 'Uploaded image' }}</span>
+                      <span class="pf-file-size" *ngIf="selectedImageSize">{{ selectedImageSize }}</span>
+                    </div>
+                    <button type="button" class="pf-remove-link" (click)="clearImage()">Remove</button>
+                  </div>
+                </div>
+
+                <!-- Optional Image URL Tab -->
+                <div *ngIf="imageSourceMode === 'url'">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-full">
+                    <mat-label>Product Image URL</mat-label>
+                    <mat-icon matPrefix class="pf-input-prefix">link</mat-icon>
+                    <input matInput formControlName="imageUrl" placeholder="https://example.com/item.jpg">
+                    <button *ngIf="form.get('imageUrl')?.value"
+                            type="button"
+                            mat-icon-button
+                            matSuffix
+                            class="pf-clear-img"
+                            (click)="clearImage()"
+                            aria-label="Clear image URL">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                    <mat-hint>Paste a direct image link</mat-hint>
+                  </mat-form-field>
+                </div>
               </div>
             </div>
 
@@ -663,6 +728,7 @@ import { ToastService } from '../../../core/services/toast.service';
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 13px;
+      align-items: start;
     }
     .pf-input-prefix,
     .pf-input-suffix {
@@ -820,6 +886,13 @@ import { ToastService } from '../../../core/services/toast.service';
       justify-content: center;
       overflow: hidden;
       padding: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .pf-media-box:hover,
+    .pf-media-box.drag-over {
+      border-color: #3b82f6;
+      background: linear-gradient(145deg, #eff6ff 0%, #e0e7ff 100%);
     }
     .pf-media-box.has-image {
       border-style: solid;
@@ -832,6 +905,61 @@ import { ToastService } from '../../../core/services/toast.service';
       object-fit: contain;
       border-radius: 8px;
     }
+    .pf-media-overlay {
+      position: absolute;
+      inset: auto 8px 8px 8px;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: all 0.18s ease;
+    }
+    .pf-media-box.has-image:hover .pf-media-overlay {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .pf-media-action {
+      border: none;
+      border-radius: 8px;
+      padding: 5px 10px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    .pf-media-action.danger {
+      background: rgba(220, 38, 38, 0.88);
+      padding: 5px 7px;
+    }
+    .pf-media-action mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+    }
+    .pf-upload-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1px solid #dbeafe;
+      color: #2563eb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2px;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+    }
+    .pf-upload-circle mat-icon {
+      font-size: 22px;
+      width: 22px;
+      height: 22px;
+    }
     .pf-media-placeholder {
       display: flex;
       flex-direction: column;
@@ -840,20 +968,14 @@ import { ToastService } from '../../../core/services/toast.service';
       gap: 4px;
       color: #94a3b8;
     }
-    .pf-media-placeholder mat-icon {
-      font-size: 34px;
-      width: 34px;
-      height: 34px;
-      opacity: 0.7;
-    }
     .pf-media-placeholder span {
       font-size: 12.5px;
       font-weight: 600;
-      color: #64748b;
+      color: #334155;
     }
     .pf-media-placeholder small {
       font-size: 11px;
-      color: #94a3b8;
+      color: #64748b;
     }
     .pf-stock-badge {
       position: absolute;
@@ -975,6 +1097,123 @@ import { ToastService } from '../../../core/services/toast.service';
     .pf-image-input-wrap {
       padding-top: 10px;
       border-top: 1px solid #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pf-img-mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: #f1f5f9;
+    }
+    .pf-mode-btn {
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .pf-mode-btn mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+    }
+    .pf-mode-btn.active {
+      background: #ffffff;
+      color: #2563eb;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .pf-upload-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pf-upload-btn {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .pf-upload-btn:hover:not(:disabled) {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+    .pf-upload-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .pf-upload-btn mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+    .pf-file-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+    }
+    .pf-file-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      color: #047857;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .pf-file-chip mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .pf-file-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 130px;
+    }
+    .pf-file-size {
+      color: #059669;
+      opacity: 0.8;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .pf-remove-link {
+      border: none;
+      background: transparent;
+      color: #dc2626;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
     }
     .pf-clear-img {
       width: 28px !important;
@@ -1246,6 +1485,30 @@ import { ToastService } from '../../../core/services/toast.service';
       background: #0f172a;
       border-color: #334155;
     }
+    :host-context(.dark-mode) .pf-upload-circle {
+      background: #1e293b;
+      border-color: #334155;
+      color: #60a5fa;
+    }
+    :host-context(.dark-mode) .pf-media-placeholder span {
+      color: #e2e8f0;
+    }
+    :host-context(.dark-mode) .pf-img-mode-switch {
+      background: #0f172a;
+    }
+    :host-context(.dark-mode) .pf-mode-btn.active {
+      background: #1e293b;
+      color: #60a5fa;
+    }
+    :host-context(.dark-mode) .pf-upload-btn {
+      background: rgba(37, 99, 235, 0.16);
+      border-color: rgba(96, 165, 250, 0.4);
+      color: #93c5fd;
+    }
+    :host-context(.dark-mode) .pf-file-meta {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
     :host-context(.dark-mode) .pf-profit-card {
       background: rgba(16, 185, 129, 0.12);
       border-color: rgba(16, 185, 129, 0.3);
@@ -1276,6 +1539,11 @@ export class ProductFormComponent implements OnInit {
   saving = false;
   isEdit = false;
   imageLoadError = false;
+  imageSourceMode: 'upload' | 'url' = 'upload';
+  isDragging = false;
+  processingImage = false;
+  selectedImageName = '';
+  selectedImageSize = '';
 
   categories: any[] = [];
   brands: any[] = [];
@@ -1334,9 +1602,130 @@ export class ProductFormComponent implements OnInit {
     });
   }
 
+  get isBase64Image(): boolean {
+    const val = (this.form.get('imageUrl')?.value || '').trim();
+    return val.startsWith('data:image/');
+  }
+
   get hasValidImagePreview(): boolean {
     const url = (this.form.get('imageUrl')?.value || '').trim();
     return url.length > 0 && !this.imageLoadError;
+  }
+
+  triggerFilePicker(input: HTMLInputElement): void {
+    input.value = '';
+    input.click();
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) {
+      this.handleImageFile(file);
+    }
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging = true;
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging = false;
+  }
+
+  onFileDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.handleImageFile(file);
+    }
+  }
+
+  private handleImageFile(file: File): void {
+    if (!file.type.startsWith('image/')) {
+      this.toast.warning('Please select a valid image file (PNG, JPG, WebP, GIF).');
+      return;
+    }
+    const maxRawBytes = 10 * 1024 * 1024;
+    if (file.size > maxRawBytes) {
+      this.toast.warning('Image must be smaller than 10 MB.');
+      return;
+    }
+
+    this.processingImage = true;
+    this.imageSourceMode = 'upload';
+    this.imageLoadError = false;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = reader.result as string;
+      this.compressImage(src, file.type).then(dataUrl => {
+        this.form.get('imageUrl')?.setValue(dataUrl);
+        this.form.get('imageUrl')?.markAsDirty();
+        this.selectedImageName = file.name;
+        this.selectedImageSize = this.formatBytes(this.estimateDataUrlBytes(dataUrl));
+        this.processingImage = false;
+      }).catch(() => {
+        this.form.get('imageUrl')?.setValue(src);
+        this.form.get('imageUrl')?.markAsDirty();
+        this.selectedImageName = file.name;
+        this.selectedImageSize = this.formatBytes(file.size);
+        this.processingImage = false;
+      });
+    };
+    reader.onerror = () => {
+      this.processingImage = false;
+      this.toast.error('Failed to read the selected image file.');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  private compressImage(src: string, mimeType: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 800;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas not supported'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const preferredMime = mimeType === 'image/png' ? 'image/webp' : 'image/jpeg';
+        const output = canvas.toDataURL(preferredMime, 0.82);
+        resolve(output || src);
+      };
+      img.onerror = () => reject(new Error('Image load failed'));
+      img.src = src;
+    });
+  }
+
+  private estimateDataUrlBytes(dataUrl: string): number {
+    const base64 = dataUrl.split(',')[1] || '';
+    return Math.round((base64.length * 3) / 4);
+  }
+
+  private formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   onImageError(): void {
@@ -1346,6 +1735,8 @@ export class ProductFormComponent implements OnInit {
   clearImage(): void {
     this.form.get('imageUrl')?.setValue('');
     this.imageLoadError = false;
+    this.selectedImageName = '';
+    this.selectedImageSize = '';
   }
 
   get selectedCategoryName(): string {
