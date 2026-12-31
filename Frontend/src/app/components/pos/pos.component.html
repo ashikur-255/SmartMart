@@ -398,7 +398,7 @@
       <mat-divider class="custom-divider"></mat-divider>
 
       <!-- ─── PAYMENT ────────────────────────────────── -->
-      <div class="section-payment" *ngIf="cart.length > 0">
+      <div id="pos-payment-section" class="section-payment" *ngIf="cart.length > 0">
         <div class="section-header">
           <span class="section-title"><mat-icon class="sec-icon">credit_card</mat-icon> Payment</span>
           <span class="section-badge">Due: ৳{{ grandTotal | number:'1.0-2' }}</span>
@@ -431,7 +431,7 @@
               <mat-label>Amount</mat-label>
               <input matInput type="number" [(ngModel)]="line.amount"
                      (ngModelChange)="onPaymentAmountChange()" min="0">
-              <span matPrefix>৳&nbsp;</span>
+              <span matTextPrefix>৳&nbsp;</span>
             </mat-form-field>
 
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ref-field"
@@ -519,6 +519,28 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ─── MOBILE STICKY BOTTOM CHECKOUT BAR ──────────────── -->
+  <div class="mobile-checkout-bar" *ngIf="cart.length > 0">
+    <div class="mcb-summary" (click)="scrollToPayment()">
+      <span class="mcb-meta">{{ totalItems }} {{ totalItems === 1 ? 'item' : 'items' }} • Total</span>
+      <strong class="mcb-total">৳{{ grandTotal | number:'1.0-2' }}</strong>
+    </div>
+    <div class="mcb-actions">
+      <button type="button" class="mcb-pay-btn" (click)="scrollToPayment()">
+        <mat-icon>credit_card</mat-icon>
+        <span>Payment</span>
+      </button>
+      <button type="button"
+              class="mcb-complete-btn"
+              [disabled]="!canCompleteSale() || submitting"
+              (click)="completeSale()">
+        <mat-spinner *ngIf="submitting" diameter="16"></mat-spinner>
+        <mat-icon *ngIf="!submitting">check_circle</mat-icon>
+        <span>{{ submitting ? 'Saving...' : 'Complete' }}</span>
+      </button>
     </div>
   </div>
 </div>

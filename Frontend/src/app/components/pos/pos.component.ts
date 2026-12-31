@@ -458,6 +458,10 @@ export class PosComponent implements OnInit {
   //  ✅ COMPLETE SALE
   // ═══════════════════════════════════════════════════════════════
 
+  scrollToPayment(): void {
+    document.getElementById('pos-payment-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   completeSale(): void {
     console.log('═══════════════════════════════════════════════════════');
     console.log('🛒 COMPLETE SALE CALLED');
