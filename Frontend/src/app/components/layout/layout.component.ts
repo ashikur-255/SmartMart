@@ -251,7 +251,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   private checkScreenSize(): void {
     const width = window.innerWidth;
-    this.isMobile = width < 768;
+    this.isMobile = width < 900;
     if (this.isMobile) {
       this.sidebarOpen = false;
     } else {
@@ -289,6 +289,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   navigate(route: string): void {
+    if (this.isMobile) {
+      this.sidebarOpen = false;
+    }
     this.router.navigate([route]);
   }
 

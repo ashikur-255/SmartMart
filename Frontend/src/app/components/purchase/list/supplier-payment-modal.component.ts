@@ -202,8 +202,8 @@ import { ConfirmService } from '../../../core/services/confirm.service';
   `,
   styles: [`
     .modal-container {
-      min-width: 420px;
-      max-width: 480px;
+      width: min(94vw, 460px);
+      max-width: 100%;
       max-height: 90vh;
       background: #ffffff;
       border-radius: 16px;

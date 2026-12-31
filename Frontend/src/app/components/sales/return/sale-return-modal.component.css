@@ -2,8 +2,8 @@
 
 .return-modal {
   padding: 20px 24px;
-  min-width: 500px;
-  max-width: 680px;
+  width: min(94vw, 620px);
+  max-width: 100%;
 }
 
 .modal-header {

@@ -97,7 +97,7 @@ import { SaleReturnService } from '../../../core/services/sale-expense.service';
     </div>
   `,
   styles: [`
-    .refund-modal { min-width: 400px; max-width: 90vw; }
+    .refund-modal { width: min(94vw, 440px); max-width: 100%; }
     .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
     .modal-header h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; }
     .return-info { padding: 16px 20px; }

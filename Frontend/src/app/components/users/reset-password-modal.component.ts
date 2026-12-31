@@ -110,7 +110,7 @@ import { AppUser } from '../../models/auth.model';
 </div>
   `,
   styles: [`
-    .modal-wrapper { min-width: 400px; max-width: 100%; }
+    .modal-wrapper { width: min(94vw, 430px); max-width: 100%; }
     .modal-header {
       padding: 18px 22px 14px;
       display: flex;

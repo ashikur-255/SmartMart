@@ -210,8 +210,8 @@ import { AppUser, UpdateUserRequest, UpdateUserRoleRequest } from '../../models/
   `,
   styles: [`
     .modal-wrapper {
-      min-width: 420px;
-      max-width: 90vw;
+      width: min(94vw, 460px);
+      max-width: 100%;
       max-height: 90vh;
       overflow-y: auto;
     }

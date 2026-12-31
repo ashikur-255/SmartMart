@@ -207,8 +207,8 @@ import { CreateUserRequest } from '../../models/auth.model';
   styles: [`
     .modal-container {
       padding: 20px;
-      min-width: 400px;
-      max-width: 90vw;
+      width: min(94vw, 460px);
+      max-width: 100%;
       max-height: 90vh;
       overflow-y: auto;
     }

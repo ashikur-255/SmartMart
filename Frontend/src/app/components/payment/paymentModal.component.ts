@@ -159,8 +159,8 @@ interface PaymentLine {
     /* ─── Container ──────────────────────────────────────────── */
     .modal-container {
       padding: 0;
-      min-width: 480px;
-      max-width: 520px;
+      width: min(94vw, 500px);
+      max-width: 100%;
     }
 
     /* ─── Header ─────────────────────────────────────────────── */

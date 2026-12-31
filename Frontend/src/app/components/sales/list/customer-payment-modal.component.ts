@@ -93,8 +93,8 @@ import { ToastService } from '../../../core/services/toast.service';
   styles: [`
     .modal-container {
       padding: 20px 24px;
-      min-width: 420px;
-      max-width: 480px;
+      width: min(94vw, 460px);
+      max-width: 100%;
     }
     .modal-header {
       display: flex;
